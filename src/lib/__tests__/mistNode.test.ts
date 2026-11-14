@@ -97,4 +97,38 @@ describe("mistai node bridge", () => {
     provider.leaveRoom(); expect(leave).toHaveBeenCalledWith("second-room");
     expect(node.initialized).toBe(true); expect(instances).toHaveLength(1);
   });
+
+  it("keeps the app room active when a vault transport joins and leaves its own room", async () => {
+    const { createMistVaultTransport } = await import("@tik-choco/mistvault");
+    const { createSharedMistNode, currentNodeId } = await import("../mistNode");
+    const node = instances[0];
+    const leave = vi.spyOn(node, "leaveRoom");
+    leave.mockClear();
+    const app = createSharedMistNode(currentNodeId());
+    const appEvents: string[] = [];
+    app.onEvent((_type, from) => appEvents.push(from));
+    await app.init();
+    await app.joinRoom("app-room");
+
+    const vaultEvents: string[] = [];
+    const transport = createMistVaultTransport({
+      createNode: () => createSharedMistNode(currentNodeId()),
+      storageAdd: async () => "cid",
+      storageGet: async () => new Uint8Array(),
+    });
+    transport.onMessage("vault-room", (from) => vaultEvents.push(from));
+    await transport.join("vault-room");
+    node.fire(EVENT_RAW, "app-peer", new Uint8Array([1]), "app-room");
+    node.fire(EVENT_RAW, "vault-peer", new Uint8Array([2]), "vault-room");
+    expect(appEvents).toEqual(["app-peer"]);
+    expect(vaultEvents).toEqual(["vault-peer"]);
+    expect(instances).toHaveLength(1);
+
+    transport.leave("vault-room");
+    expect(leave).toHaveBeenCalledWith("vault-room");
+    expect(leave).not.toHaveBeenCalledWith("app-room");
+    app.sendMessage(null, new Uint8Array([3]), DELIVERY_RELIABLE);
+    expect(node.initialized).toBe(true);
+    app.leaveRoom();
+  });
 });

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { listNotes, loadNote, saveNote, setNoteFolder, type NoteMeta } from "../lib/mistlib";
 import { schedulePublishNoteDocIndex } from "../lib/noteDocExport";
 import { splitBlocks } from "../lib/blocks";
 import { newId } from "../lib/util";
+import { subscribeNoteChanges } from "../lib/noteChanges";
 
 const AUTOSAVE_DELAY_MS = 800;
 const SAVED_INDICATOR_MS = 2000;
@@ -22,11 +23,11 @@ function titleFromContent(markdown: string): string {
 // title/content/block state, and autosave. Notes list ownership stays with
 // the caller since folders/favorites also mutate it.
 export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => void) {
-  const [activeId, setActiveId] = useState<string>(() => newId());
+  const [activeId, updateActiveId] = useState<string>(() => newId());
   // Empty title = "auto" — the sidebar name is derived from the first content
   // line at save time, and the editor shows the "Untitled" placeholder.
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
+  const [title, updateTitle] = useState("");
+  const [content, updateContent] = useState("");
   const [blocksSnapshot, setBlocksSnapshot] = useState<string[]>([""]);
   const [activeBlockIndex, setActiveBlockIndex] = useState<number | null>(null);
   // Internal tag, not display text — "", "saving", "loading", "saved", or
@@ -48,6 +49,68 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
   // moment that note first saves. Keeps the "never persist an empty note" rule
   // intact while still filing the note where the user asked.
   const pendingFolderRef = useRef<{ id: string; folderId: string } | null>(null);
+  const currentRef = useRef({ activeId, title, content, notes });
+  currentRef.current = { activeId, title, content, notes };
+  const refreshRef = useRef(0);
+
+  const setActiveId = useCallback((id: string) => {
+    currentRef.current.activeId = id;
+    updateActiveId(id);
+  }, [updateActiveId]);
+  const setTitle = useCallback((value: Parameters<typeof updateTitle>[0]) => {
+    const next = typeof value === "function" ? value(currentRef.current.title) : value;
+    currentRef.current.title = next;
+    updateTitle(next);
+  }, [updateTitle]);
+  const setContent = useCallback((value: Parameters<typeof updateContent>[0]) => {
+    const next = typeof value === "function" ? value(currentRef.current.content) : value;
+    currentRef.current.content = next;
+    updateContent(next);
+  }, [updateContent]);
+
+  useEffect(() => subscribeNoteChanges((change) => {
+    if (change.origin !== "vault" && !change.external) return;
+    const current = currentRef.current;
+    const saved = savedRef.current;
+    if (saved.id !== current.activeId || saved.title !== current.title || saved.content !== current.content) return;
+    const meta = listNotes().find((note) => note.id === current.activeId);
+    const refresh = ++refreshRef.current;
+    if (!meta) {
+      if (!current.notes.some((note) => note.id === current.activeId)) return;
+      const id = newId();
+      window.clearTimeout(saveTimerRef.current);
+      pendingFolderRef.current = null;
+      savedRef.current = { id, title: "", content: "" };
+      setActiveId(id);
+      setTitle("");
+      setContent("");
+      setBlocksSnapshot([""]);
+      setActiveBlockIndex(null);
+      setDirty(false);
+      setStatus("");
+      return;
+    }
+    void loadNote(meta.id).then((markdown) => {
+      const latest = currentRef.current;
+      const savedNow = savedRef.current;
+      const stored = listNotes().find((note) => note.id === meta.id);
+      if (refresh !== refreshRef.current || latest.activeId !== meta.id ||
+          savedNow.id !== latest.activeId || savedNow.title !== latest.title || savedNow.content !== latest.content ||
+          !stored || stored.cid !== meta.cid || stored.updatedAt !== meta.updatedAt) return;
+      const storedTitle = meta.title ?? "";
+      const auto = storedTitle === "" || storedTitle === "Untitled" || storedTitle === titleFromContent(markdown);
+      const nextTitle = auto ? "" : storedTitle;
+      if (nextTitle === latest.title && markdown === latest.content) return;
+      window.clearTimeout(saveTimerRef.current);
+      savedRef.current = { id: meta.id, title: nextTitle, content: markdown };
+      setTitle(nextTitle);
+      setContent(markdown);
+      setBlocksSnapshot(splitBlocks(markdown));
+      setActiveBlockIndex(null);
+      setDirty(false);
+      setStatus("");
+    }).catch((error) => console.warn("note refresh failed", error));
+  }), []);
 
   async function flushSave(id: string, t: string, c: string) {
     const saved = savedRef.current;

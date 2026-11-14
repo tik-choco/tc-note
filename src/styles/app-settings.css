@@ -56,6 +56,20 @@
   box-shadow: var(--shadow-1);
 }
 
+.vault-settings {
+  --mv-fg: var(--text-h);
+  --mv-muted: var(--text);
+  --mv-border: var(--border-strong);
+  --mv-accent: var(--accent);
+  --mv-bg: var(--surface);
+  min-width: 0;
+}
+
+.vault-settings .mv-panel {
+  color-scheme: inherit;
+  max-width: none;
+}
+
 .app-settings-label {
   font-size: 13px;
   color: var(--text-h);

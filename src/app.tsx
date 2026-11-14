@@ -24,6 +24,8 @@ import { startAutoImport } from "./lib/autoImport";
 import { createNoteInboxActions, noteInboxTopic } from "./lib/noteInbox";
 import { readShared, subscribeShared } from "./lib/sharedBus";
 import { schedulePublishNoteDocIndex } from "./lib/noteDocExport";
+import { subscribeNoteChanges } from "./lib/noteChanges";
+import { captureVaultLink, hasPendingVaultLink } from "./lib/vault/link";
 import { createBlockActions } from "./lib/blockActions";
 import { useNoteSession } from "./hooks/useNoteSession";
 import { useNoteSelection } from "./hooks/useNoteSelection";
@@ -75,13 +77,31 @@ export function App() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const session = useNoteSession(notes, setNotes);
+  useEffect(() => subscribeNoteChanges((change) => {
+    if (change.origin !== "vault" && !change.external) return;
+    setNotes(listNotes());
+    setFolders(listFolders());
+    schedulePublishNoteDocIndex();
+  }), []);
   const { toasts, showToast, dismissToast } = useToast();
   const llmSettings = useLlmSettings();
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(hasPendingVaultLink);
+  const [settingsRevision, setSettingsRevision] = useState(0);
   const [chatOpen, setChatOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(() => shouldShowOnboarding());
+
+  useEffect(() => {
+    const onHashChange = () => {
+      if (captureVaultLink()) {
+        setSettingsRevision((revision) => revision + 1);
+        setSettingsOpen(true);
+      }
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   // Settings' "show the setup guide again" button lives deep in the modal
   // tree, so it reaches this overlay through the onboarding request channel.
@@ -334,7 +354,8 @@ export function App() {
   }, [notes, query]);
 
   const favorites = searched.filter((n) => n.favorite);
-  const unfiledNotes = searched.filter((n) => n.folderId === null);
+  const folderIds = new Set(folders.map((folder) => folder.id));
+  const unfiledNotes = searched.filter((n) => n.folderId === null || !folderIds.has(n.folderId));
 
   // Sidebar multi-selection (Shift/Ctrl+click on note rows). It lives here,
   // not in Sidebar, because the bulk actions it enables are the same note
@@ -939,8 +960,9 @@ export function App() {
         />
       )}
 
-      {settingsOpen && (
+      {settingsOpen && !onboardingOpen && (
         <SettingsModal
+          key={settingsRevision}
           localSettings={llmSettings.localAdapter}
           showToast={showToast}
           onClose={() => setSettingsOpen(false)}

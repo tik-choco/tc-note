@@ -8,7 +8,10 @@
 
 import { storage_add, storage_get } from "@tik-choco/mistlib-web";
 import { ensureMistNode } from "./mistNode";
-import { clearHistory, recordVersion } from "./noteHistory";
+import { clearHistory, listVersions, recordVersion } from "./noteHistory";
+import { notifyNoteChange } from "./noteChanges";
+import { initializeMetadata, nextTimestamp, readTombstones, TOMBSTONES_KEY, validTimestamp, type Tombstones } from "./vault/metadata";
+import { writeStores } from "./vault/storage";
 
 const INDEX_KEY = "tc-note:index";
 const FOLDERS_KEY = "tc-note:folders";
@@ -36,6 +39,7 @@ export interface Folder {
    * shared.
    */
   roomId?: string | null;
+  updatedAt?: number;
 }
 
 /**
@@ -76,8 +80,48 @@ function loadIndex(): NoteMeta[] {
   }
 }
 
+function commitLocalChange(key: string, value: unknown, tombstones: Tombstones, tombstonesChanged: boolean, changed: boolean) {
+  // Remove records before adding tombstones, then roll back both if either write fails.
+  writeStores({ [key]: JSON.stringify(value),
+    ...(tombstonesChanged ? { [TOMBSTONES_KEY]: JSON.stringify(tombstones) } : {}) }, true);
+  if (changed) notifyNoteChange("local");
+}
+
+function prepareIndex(index: NoteMeta[], tombstones: Tombstones) {
+  const previous = new Map(loadIndex().map((note) => [note.id, note]));
+  let changed = false;
+  let tombstonesChanged = false;
+  for (const note of index) {
+    const old = previous.get(note.id);
+    previous.delete(note.id);
+    if (!old || old.title !== note.title || old.cid !== note.cid ||
+        old.folderId !== note.folderId || old.favorite !== note.favorite) {
+      note.updatedAt = nextTimestamp(old?.updatedAt ?? 0, tombstones.notes[note.id] ?? 0);
+      changed = true;
+      if (Object.hasOwn(tombstones.notes, note.id)) {
+        delete tombstones.notes[note.id];
+        tombstonesChanged = true;
+      }
+    } else {
+      note.updatedAt = old.updatedAt;
+    }
+  }
+  for (const note of previous.values()) {
+    const versions = listVersions(note.id);
+    const historyTimes = Array.isArray(versions)
+      ? versions.map((version) => version?.at).filter((at) => validTimestamp(at)) : [];
+    tombstones.notes[note.id] = nextTimestamp(note.updatedAt ?? 0, tombstones.notes[note.id] ?? 0, ...historyTimes);
+    changed = true;
+    tombstonesChanged = true;
+  }
+  return { changed, tombstonesChanged };
+}
+
 function saveIndex(index: NoteMeta[]) {
-  localStorage.setItem(INDEX_KEY, JSON.stringify(index));
+  initializeMetadata();
+  const tombstones = readTombstones();
+  const { changed, tombstonesChanged } = prepareIndex(index, tombstones);
+  commitLocalChange(INDEX_KEY, index, tombstones, tombstonesChanged, changed);
 }
 
 function loadFolders(): Folder[] {
@@ -89,8 +133,37 @@ function loadFolders(): Folder[] {
   }
 }
 
+function prepareFolders(folders: Folder[], tombstones: Tombstones) {
+  const previous = new Map(loadFolders().map((folder) => [folder.id, folder]));
+  let changed = false;
+  let tombstonesChanged = false;
+  for (const folder of folders) {
+    const old = previous.get(folder.id);
+    previous.delete(folder.id);
+    if (!old || old.name !== folder.name || old.parentId !== folder.parentId) {
+      folder.updatedAt = nextTimestamp(old?.updatedAt ?? 0, tombstones.folders[folder.id] ?? 0);
+      changed = true;
+      if (Object.hasOwn(tombstones.folders, folder.id)) {
+        delete tombstones.folders[folder.id];
+        tombstonesChanged = true;
+      }
+    } else if (old.updatedAt !== undefined) {
+      folder.updatedAt = old.updatedAt;
+    }
+  }
+  for (const folder of previous.values()) {
+    tombstones.folders[folder.id] = nextTimestamp(folder.updatedAt ?? 0, tombstones.folders[folder.id] ?? 0);
+    changed = true;
+    tombstonesChanged = true;
+  }
+  return { changed, tombstonesChanged };
+}
+
 function saveFolders(folders: Folder[]) {
-  localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders));
+  initializeMetadata();
+  const tombstones = readTombstones();
+  const { changed, tombstonesChanged } = prepareFolders(folders, tombstones);
+  commitLocalChange(FOLDERS_KEY, folders, tombstones, tombstonesChanged, changed);
 }
 
 // Strips common Markdown syntax down to plain text, collapses whitespace, and
@@ -165,7 +238,11 @@ export async function loadNote(id: string): Promise<string> {
 }
 
 export function deleteNote(id: string) {
-  saveIndex(loadIndex().filter((n) => n.id !== id));
+  // Deletion must free space before writing metadata, even before migration.
+  const index = loadIndex().filter((n) => n.id !== id);
+  const tombstones = readTombstones();
+  const { changed, tombstonesChanged } = prepareIndex(index, tombstones);
+  commitLocalChange(INDEX_KEY, index, tombstones, tombstonesChanged, changed);
   try {
     clearHistory(id);
   } catch (err) {
@@ -243,13 +320,17 @@ export function setFolderRoom(id: string, roomId: string | null): Folder[] {
 // Deleting a folder does not delete its notes or subfolders — they're
 // reparented to the root so nothing is silently lost.
 export function deleteFolder(id: string): { folders: Folder[]; notes: NoteMeta[] } {
+  initializeMetadata();
   const folders = loadFolders()
     .filter((f) => f.id !== id)
     .map((f) => (f.parentId === id ? { ...f, parentId: null } : f));
-  saveFolders(folders);
-
   const index = loadIndex().map((n) => (n.folderId === id ? { ...n, folderId: null } : n));
-  saveIndex(index);
+  const tombstones = readTombstones();
+  const folderChange = prepareFolders(folders, tombstones);
+  const noteChange = prepareIndex(index, tombstones);
+  writeStores({ [FOLDERS_KEY]: JSON.stringify(folders), [INDEX_KEY]: JSON.stringify(index),
+    [TOMBSTONES_KEY]: JSON.stringify(tombstones) }, true);
+  if (folderChange.changed || noteChange.changed) notifyNoteChange("local");
 
   return { folders, notes: index };
 }

@@ -1,9 +1,14 @@
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { vaultMessage } from "@tik-choco/mistvault";
+import { VaultPanel } from "@tik-choco/mistvault/preact";
+import "@tik-choco/mistvault/ui.css";
 import { useAppSettings, useT } from "../hooks/useAppSettings";
 import { LANGUAGES, type Language } from "../lib/appSettings";
 import type { TranslationKey } from "../lib/i18n";
 import { requestOnboarding } from "../lib/onboarding";
 import { applyBackup, buildBackup, parseBackup } from "../lib/noteBackup";
+import { vault } from "../lib/vault";
+import { cancelVaultLink, confirmVaultLink, hasPendingVaultLink, subscribeVaultLink } from "../lib/vault/link";
 
 // How long to leave the "imported" toast on screen before reloading, so the
 // user actually gets to read it instead of the reload cutting it off
@@ -56,12 +61,26 @@ export function AppSettingsPanel({
    * modal's --z-modal, so backup feedback is visible over the open dialog. */
   showToast: (message: string) => void;
 }) {
-  const { language, setLanguage } = useAppSettings();
+  const { language, resolvedTheme, setLanguage } = useAppSettings();
   const t = useT();
 
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const vaultRef = useRef<HTMLDivElement>(null);
+  const [pendingVaultLink, setPendingVaultLink] = useState(hasPendingVaultLink);
+  const [vaultLinkError, setVaultLinkError] = useState(false);
+
+  useEffect(() => {
+    const update = () => setPendingVaultLink(hasPendingVaultLink());
+    const unsubscribe = subscribeVaultLink(update);
+    update();
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (pendingVaultLink) vaultRef.current?.scrollIntoView({ block: "start" });
+  }, [pendingVaultLink]);
 
   // Re-opening the wizard only makes sense once Settings itself is out of
   // the way, so this closes the modal in the same click that requests it.
@@ -184,6 +203,28 @@ export function AppSettingsPanel({
             if (file) void handleImportFile(file);
           }}
         />
+      </div>
+
+      <div class="app-settings-section vault-settings" ref={vaultRef} style={{ colorScheme: resolvedTheme }}>
+        {pendingVaultLink && (
+          <div class="mv-panel mv-confirm" role="group" aria-label={vaultMessage(language, "confirm")}>
+            <p>{vaultMessage(language, "confirmation")}</p>
+            <div class="mv-row">
+              <button type="button" onClick={() => setVaultLinkError(!confirmVaultLink((code) => {
+                if (!vault.importCode(code)) return false;
+                vault.enable();
+                return true;
+              }))}>
+                {vaultMessage(language, "confirm")}
+              </button>
+              <button type="button" onClick={() => { cancelVaultLink(); setVaultLinkError(false); }}>
+                {vaultMessage(language, "cancel")}
+              </button>
+            </div>
+            {vaultLinkError && <p role="status" class="mv-error">{vaultMessage(language, "invalid")}</p>}
+          </div>
+        )}
+        <VaultPanel controller={vault} locale={language} appName="TC Note" />
       </div>
     </>
   );
