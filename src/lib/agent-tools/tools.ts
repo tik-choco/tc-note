@@ -189,7 +189,7 @@ export const noteTools: NoteTool[] = [
         const saved = await saveNote(id, title, markdown);
         // The editor ignores its own local notifications. Publish the completed
         // data change through the existing incoming-change path for other writers.
-        notifyNoteChange("sync");
+        notifyNoteChange("vault");
         schedulePublishNoteDocIndex();
         return { note: metadata(saved) };
       } finally {
