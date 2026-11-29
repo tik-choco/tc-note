@@ -107,7 +107,7 @@ describe("note tools", () => {
       expect(listNotes().find(item => item.id === "old")).toEqual(old);
       expect(listVersions(note.id)).toHaveLength(1);
       expect(changes).toHaveBeenCalledWith({ origin: "local", external: false });
-      expect(changes).toHaveBeenCalledWith({ origin: "sync", external: false });
+      expect(changes).toHaveBeenCalledWith({ origin: "vault", external: false });
       expect(schedulePublishNoteDocIndex).toHaveBeenCalled();
       expect((await call("create", { markdown: "# Auto title" })).structuredContent).toMatchObject({ note: { title: "Auto title" } });
       expect(await call("create", { id: "old", markdown: "Overwrite attempt" })).toMatchObject({ isError: true });
