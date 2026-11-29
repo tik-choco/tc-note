@@ -18,6 +18,7 @@
     "@lezer/markdown": "^1.6.4",
     "@tik-choco/mistai": "github:tik-choco-lab/mistai",
     "@tik-choco/mistlib": "0.7.1",
+    "@tik-choco/mistlib-mcp": "^0.2.0",
     "@tik-choco/mistlib-web": "0.3.0",
     "@tik-choco/mistvault": "^0.3.1",
     "dompurify": "^3.2.4",

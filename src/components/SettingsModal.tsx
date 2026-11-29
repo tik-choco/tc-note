@@ -6,6 +6,7 @@ import { useModalA11y } from "../hooks/useModalA11y";
 import { useOverlayDismiss } from "../hooks/useOverlayDismiss";
 import { aiSettingsMessages, aiSettingsLocale } from "../lib/aiSettingsMessages";
 import { AppSettingsPanel } from "./AppSettingsPanel";
+import { AgentToolsSettingsPlaceholder } from "./AgentToolsSettings";
 import { Icon } from "./Icon";
 
 export type SettingsTab = "display" | "connection" | "tasks" | "sharing";
@@ -39,7 +40,10 @@ export function SettingsModal(props: SettingsModalProps) {
           <button type="button" role="tab" aria-selected={!display} class={`settings-tab ${!display ? "settings-tab--active" : ""}`} onClick={() => setDisplay(false)}>AI</button>
         </div>
         <div class="settings-panel" role="tabpanel">
-          {display ? <AppSettingsPanel onClose={props.onClose} showToast={props.showToast} /> : <LlmSettings
+          {display ? <>
+            <AppSettingsPanel onClose={props.onClose} showToast={props.showToast} />
+            <AgentToolsSettingsPlaceholder />
+          </> : <LlmSettings
             tasks={[
               { id: "default", label: copy.defaultLabel, tip: copy.defaultTip, reasoning: true },
               { id: "embedding", label: copy.embeddingLabel, tip: copy.embeddingTip, reasoning: true },
