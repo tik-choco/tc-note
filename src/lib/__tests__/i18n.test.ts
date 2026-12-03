@@ -34,15 +34,11 @@ describe("i18n coverage", () => {
     });
   }
 
-  // The en/ja base is always complete (enforced by the `satisfies` in i18n.ts);
-  // the added languages are separate override maps. This guards against a new
-  // key landing without a translation in every added language — which would
-  // otherwise silently fall back to English at runtime.
-  it("every added language translates every key (no silent English fallback)", () => {
-    const overrides: Record<string, Partial<Record<string, unknown>>> = { zh, es, fr, de, ko, pt };
-    for (const [lang, map] of Object.entries(overrides)) {
-      const missing = translationKeys.filter((k) => !(k in map));
-      expect(missing, `${lang} is missing keys: ${missing.join(", ")}`).toEqual([]);
-    }
-  });
+  // Compare the dictionaries directly so English fallback cannot hide missing keys.
+  const baseKeys = [...translationKeys].sort();
+  for (const [lang, dictionary] of Object.entries({ zh, es, fr, de, ko, pt })) {
+    it(`matches the base dictionary's key set in "${lang}"`, () => {
+      expect(Object.keys(dictionary).sort()).toEqual(baseKeys);
+    });
+  }
 });
