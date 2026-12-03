@@ -1,3 +1,5 @@
+import { resolveWikiLink } from "./lib/wikiLinks";
+import { BacklinksPanel } from "./components/BacklinksPanel";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import {
@@ -72,18 +74,18 @@ export function App() {
   // starts closed there instead of covering the editor.
   const [sidebarOpen, setSidebarOpen] = useState(() => !isNarrowScreen());
   const [searchOpen, setSearchOpen] = useState(false);
-  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const [searchMode, setSearchMode] = useState<"full" | "title" | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const session = useNoteSession(notes, setNotes);
+  const { toasts, showToast, dismissToast } = useToast();
+  const session = useNoteSession(notes, setNotes, () => showToast(t("wiki.updateFailed")));
   useEffect(() => subscribeNoteChanges((change) => {
     if (change.origin !== "vault" && !change.external) return;
     setNotes(listNotes());
     setFolders(listFolders());
     schedulePublishNoteDocIndex();
   }), []);
-  const { toasts, showToast, dismissToast } = useToast();
   const llmSettings = useLlmSettings();
   const [settingsOpen, setSettingsOpen] = useState(hasPendingVaultLink);
   const [settingsRevision, setSettingsRevision] = useState(0);
@@ -272,7 +274,8 @@ export function App() {
     // must not surface as an unhandled rejection — tell the user via toast
     // instead of leaving them silently un-joined.
     opened
-      .then(() => {
+      .then((ready) => {
+        if (ready === false) return;
         console.debug("[collab] mount: joining room from URL", { roomId });
         // Attach the room to the invited note explicitly: opening it (here or
         // via useNoteUrlSync's deep-link effect) is asynchronous, so the
@@ -520,6 +523,14 @@ export function App() {
     if (isNarrowScreen()) setSidebarOpen(false);
   }
 
+  const wikiTitles = useMemo(() => notes.map((note) => note.title), [notes]);
+
+  function handleOpenWikiLink(target: string) {
+    const note = resolveWikiLink(listNotes(), target);
+    if (note) handleSelectNote(note.id);
+    else void session.startNewNote(activeMeta?.folderId ?? null, target);
+  }
+
   function handleNewNote() {
     session.startNewNote();
     if (isNarrowScreen()) setSidebarOpen(false);
@@ -753,7 +764,12 @@ export function App() {
       // uppercasing of e.key ("f" -> "F") and non-Latin layouts don't matter.
       if (e.shiftKey && e.code === "KeyF") {
         e.preventDefault();
-        setGlobalSearchOpen(true);
+        setSearchMode("full");
+        return;
+      }
+      if (!e.shiftKey && !e.altKey && e.code === "KeyO") {
+        e.preventDefault();
+        setSearchMode("title");
         return;
       }
       if (e.key === "k") {
@@ -830,6 +846,7 @@ export function App() {
         <EditorToolbar
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((v) => !v)}
+          onQuickSwitch={() => setSearchMode("title")}
           activeMeta={activeMeta}
           status={session.status}
           onToggleFavorite={handleToggleFavorite}
@@ -881,7 +898,10 @@ export function App() {
             onReorder={blockActions.reorderBlock}
             collabPeers={collab.peers}
             bibliography={bibliography}
+            wikiTitles={wikiTitles}
+            onOpenWikiLink={handleOpenWikiLink}
           />
+          <BacklinksPanel noteId={activeId} notes={notes} onOpenNote={handleSelectNote} />
           <OutlinePanel outline={outline} onJump={blockActions.jumpToOffset} />
         </div>
 
@@ -915,15 +935,17 @@ export function App() {
 
       <TranslateHoverLayer net={llmNet} language={language} />
 
-      {globalSearchOpen && (
+      {searchMode && (
         <GlobalSearchModal
+          key={searchMode}
+          titleOnly={searchMode === "title"}
           notes={notes}
           folders={folders}
           onOpenNote={(id) => {
             handleSelectNote(id);
-            setGlobalSearchOpen(false);
+            setSearchMode(null);
           }}
-          onClose={() => setGlobalSearchOpen(false)}
+          onClose={() => setSearchMode(null)}
         />
       )}
 

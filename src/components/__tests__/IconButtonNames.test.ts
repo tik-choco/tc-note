@@ -93,13 +93,14 @@ describe.each(["ja", "en", "zh"] as const)("button names in %s", (locale) => {
   it.each([true, false])("names every toolbar button with sidebar open = %s", (sidebarOpen) => {
     language = locale;
     const labels = checkButtons(EditorToolbar({
-      sidebarOpen, onToggleSidebar: noop, activeMeta: undefined, status: "saved",
+      sidebarOpen, onToggleSidebar: noop, onQuickSwitch: noop, activeMeta: undefined, status: "saved",
       onToggleFavorite: noop, activeId: "note", collabStatus: "idle",
       collabRoomId: null, collabRoomSource: null, collabPeers: [], collabUser: user,
       onCollabShare: noop, onCollabLeave: noop, onCollabJoinById: join, onCollabUpdateUser: noop,
       onOpenSettings: noop, chatOpen: false, onToggleChat: noop, reviewOpen: false,
       onToggleReview: noop, historyOpen: false, onToggleHistory: noop,
-    }), 8);
+    }), 9);
+    expect(labels).toContain(t("wiki.quickSwitcher"));
     expect(labels[0]).toBe(t(sidebarOpen ? "editorToolbar.toggleSidebar.hide" : "editorToolbar.toggleSidebar.show"));
   });
 

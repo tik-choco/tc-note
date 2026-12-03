@@ -5,6 +5,13 @@
 import type { Entry, TranslationKey } from "../i18n";
 
 export const de: Record<TranslationKey, Entry> = {
+  "wiki.quickSwitcher": "Notiz öffnen",
+  "wiki.suggestions": "Notizvorschläge",
+  "wiki.titlePlaceholder": "Nach Notiztitel suchen",
+  "wiki.backlinks": "Rückverweise",
+  "wiki.noBacklinks": "Keine Notiz verlinkt auf diese Notiz.",
+  "wiki.incomplete": "Einige Notizen konnten nicht geladen werden.",
+  "wiki.updateFailed": "Einige Links konnten nicht aktualisiert werden.",
   "appSettings.openButton": "Anzeigeeinstellungen",
   "appSettings.title": "Anzeigeeinstellungen",
   "appSettings.language": "Sprache",

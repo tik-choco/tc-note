@@ -560,3 +560,26 @@
     display: none;
   }
 }
+
+.wiki-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.backlinks-panel {
+  max-width: 720px;
+  margin: 0 auto var(--space-6);
+  padding: 0 var(--space-6);
+  cursor: auto;
+}
+
+.backlinks-panel summary {
+  width: fit-content;
+  cursor: pointer;
+}

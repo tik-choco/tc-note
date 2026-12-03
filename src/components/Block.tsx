@@ -1,3 +1,4 @@
+import { wikiLinkRendering } from "../lib/wikiLinks";
 import { useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import DOMPurify from "dompurify";
@@ -45,6 +46,7 @@ let currentCitekeys: Set<string> = new Set();
 // match inside tag attributes, URLs, or code spans.
 md.use({
   extensions: [
+    wikiLinkRendering,
     {
       name: "bibtexRef",
       level: "inline",
@@ -237,6 +239,8 @@ function sourceOffsetFromClick(container: HTMLElement, source: string, x: number
 
 export function Block(props: {
   /** This block's position in the note, used to claim a pending paste caret. */
+  wikiTitles?: readonly string[];
+  onOpenWikiLink?: (title: string) => void;
   index: number;
   text: string;
   active: boolean;
@@ -322,6 +326,13 @@ export function Block(props: {
     const container = e.currentTarget;
     const target = e.target as HTMLElement;
 
+    const wikiTarget = target.closest<HTMLButtonElement>("button.wiki-link[data-wiki-target]")?.dataset.wikiTarget;
+    if (wikiTarget && props.onOpenWikiLink) {
+      e.stopPropagation();
+      props.onOpenWikiLink(wikiTarget);
+      return;
+    }
+
     // Task checkbox: toggle in the source without entering edit mode.
     if (target instanceof HTMLInputElement && target.type === "checkbox") {
       e.preventDefault();
@@ -385,6 +396,7 @@ export function Block(props: {
   if (active) {
     return (
       <LivePreviewEditor
+        wikiTitles={props.wikiTitles}
         index={index}
         text={text}
         pendingCaretRef={pendingCaretRef}

@@ -5,6 +5,13 @@
 import type { Entry, TranslationKey } from "../i18n";
 
 export const zh: Record<TranslationKey, Entry> = {
+  "wiki.quickSwitcher": "打开笔记",
+  "wiki.suggestions": "笔记建议",
+  "wiki.titlePlaceholder": "按笔记标题搜索",
+  "wiki.backlinks": "反向链接",
+  "wiki.noBacklinks": "没有笔记链接到此处。",
+  "wiki.incomplete": "无法加载部分笔记。",
+  "wiki.updateFailed": "无法更新部分链接。",
   "appSettings.openButton": "显示设置",
   "appSettings.title": "显示设置",
   "appSettings.language": "语言",

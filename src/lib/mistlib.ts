@@ -193,13 +193,23 @@ export function listNotes(): NoteMeta[] {
   return loadIndex().sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export async function saveNote(id: string, title: string, markdown: string): Promise<NoteMeta> {
+export async function saveNote(
+  id: string,
+  title: string,
+  markdown: string,
+  expected?: Pick<NoteMeta, "cid" | "title" | "updatedAt">,
+): Promise<NoteMeta> {
   await ensureMistNode();
   const data = new TextEncoder().encode(markdown);
   const cid = await storage_add(`${id}.md`, data);
 
   const index = loadIndex();
   const existingIdx = index.findIndex((n) => n.id === id);
+  const current = index[existingIdx];
+  if (expected && (!current || current.cid !== expected.cid ||
+      current.title !== expected.title || current.updatedAt !== expected.updatedAt)) {
+    throw new Error("Note changed during save");
+  }
   const meta: NoteMeta = {
     id,
     title,

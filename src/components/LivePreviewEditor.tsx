@@ -1,3 +1,5 @@
+import { wikiCompletion } from "../lib/cm/wikiCompletion";
+import { wikiLinkMarkdown } from "../lib/wikiLinks";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import type { ChangeSpec } from "@codemirror/state";
@@ -187,6 +189,7 @@ function extractClipboardImage(data: DataTransfer): File | null {
 }
 
 type Props = {
+  wikiTitles?: readonly string[];
   /** This block's position, used to claim a pending multi-block-paste caret. */
   index: number;
   text: string;
@@ -450,8 +453,10 @@ export function LivePreviewEditor(props: Props) {
         selection: { anchor },
         extensions: [
           history(),
-          markdown({ base: markdownLanguage, extensions: [GFM] }),
+          markdown({ base: markdownLanguage, extensions: [GFM, wikiLinkMarkdown] }),
           livePreview,
+          wikiCompletion(() => cb.current.wikiTitles ?? []),
+          EditorState.phrases.of({ Completions: t("wiki.suggestions") }),
           selectionToolbarWatcher((rect) => setToolbarRect(rect)),
           slashTriggerWatcher((trigger, view) => {
             if (!trigger) {

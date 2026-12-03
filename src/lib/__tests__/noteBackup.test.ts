@@ -405,7 +405,7 @@ describe("buildBackup", () => {
       noteMeta("n1", { title: "One", folderId: "f1", favorite: true, updatedAt: 111 }),
       noteMeta("n2", { title: "Two", folderId: null, favorite: false, updatedAt: 222 }),
     ]);
-    loadNote.mockImplementation(async (id: string) => `body of ${id}`);
+    loadNote.mockImplementation(async (id: string) => id === "n1" ? "See [[Two|the second note]]." : `body of ${id}`);
     listFolders.mockReturnValue([folder("f1", "Work", null)]);
 
     const backup = await buildBackup();
@@ -415,7 +415,7 @@ describe("buildBackup", () => {
     expect(typeof backup.exportedAt).toBe("string");
     expect(backup.folders).toEqual([{ id: "f1", name: "Work", parentId: null }]);
     expect(backup.notes).toEqual([
-      { id: "n1", title: "One", markdown: "body of n1", folderId: "f1", favorite: true, updatedAt: 111 },
+      { id: "n1", title: "One", markdown: "See [[Two|the second note]].", folderId: "f1", favorite: true, updatedAt: 111 },
       { id: "n2", title: "Two", markdown: "body of n2", folderId: null, favorite: false, updatedAt: 222 },
     ]);
 

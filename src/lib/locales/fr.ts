@@ -5,6 +5,13 @@
 import type { Entry, TranslationKey } from "../i18n";
 
 export const fr: Record<TranslationKey, Entry> = {
+  "wiki.quickSwitcher": "Ouvrir une note",
+  "wiki.suggestions": "Suggestions de notes",
+  "wiki.titlePlaceholder": "Rechercher par titre",
+  "wiki.backlinks": "Liens entrants",
+  "wiki.noBacklinks": "Aucune note ne renvoie à celle-ci.",
+  "wiki.incomplete": "Certaines notes n’ont pas pu être chargées.",
+  "wiki.updateFailed": "Certains liens n’ont pas pu être mis à jour.",
   "appSettings.openButton": "Paramètres d'affichage",
   "appSettings.title": "Paramètres d'affichage",
   "appSettings.language": "Langue",

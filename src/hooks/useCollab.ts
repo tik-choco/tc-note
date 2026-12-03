@@ -105,7 +105,7 @@ export interface UseCollabParams {
   /** The locally-open note's id — written into the room's doc when seeding, so peers can adopt it. */
   noteId: string;
   /** Opens (or creates) the note with the given id as the active note — see useNoteSession's openOrCreateNote. */
-  onAdoptNoteId?: (id: string) => Promise<void> | void;
+  onAdoptNoteId?: (id: string) => Promise<boolean | void> | boolean | void;
   /**
    * The active note's folder's shared room id — a *base* id the per-note room
    * is derived from (see deriveNoteRoomId), not a room joined as-is. Null if
@@ -319,8 +319,8 @@ export function useCollab(params: UseCollabParams) {
         }
         const adopt = onAdoptNoteIdRef.current;
         if (adopt) {
-          Promise.resolve(adopt(remoteNoteId)).then(() => {
-            if (sessionRef.current === session) applyDocToLocalState(session);
+          Promise.resolve(adopt(remoteNoteId)).then((opened) => {
+            if (opened !== false && sessionRef.current === session) applyDocToLocalState(session);
           });
         }
         return;

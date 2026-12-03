@@ -138,3 +138,28 @@ describe("note session refresh", () => {
     expect(persistence.saveNote).not.toHaveBeenCalled();
   });
 });
+
+
+describe("wiki link persistence", () => {
+  it("updates both self-links and other notes before navigating to a rewritten note", async () => {
+    const target = storedNotes[0];
+    const source = { ...target, id: "source", title: "Source", cid: "source-body" };
+    storedNotes = [target, source];
+    const bodies = new Map([["n", "See [[Title]]."], ["source", "See [[Title|the note]]."]]);
+    persistence.loadNote.mockImplementation(async (id: string) => bodies.get(id));
+    persistence.saveNote.mockImplementation(async (id: string, title: string, markdown: string) => {
+      bodies.set(id, markdown);
+      const meta = { ...storedNotes.find((note) => note.id === id)!, title, cid: markdown };
+      storedNotes = storedNotes.map((note) => note.id === id ? meta : note);
+      return meta;
+    });
+
+    const session = await openNote();
+    session.setTitle("Renamed");
+    await session.selectNote("source");
+
+    expect(persistence.saveNote).toHaveBeenNthCalledWith(1, "n", "Renamed", "See [[Renamed]].");
+    expect(persistence.saveNote).toHaveBeenNthCalledWith(2, "source", "Source", "See [[Renamed|the note]].", source);
+    expect(renderSession().content).toBe("See [[Renamed|the note]].");
+  });
+});

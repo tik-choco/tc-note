@@ -7,6 +7,7 @@ import { CollabButton } from "./CollabButton";
 import { Icon } from "./Icon";
 
 export function EditorToolbar(props: {
+  onQuickSwitch: () => void;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
   activeMeta: NoteMeta | undefined;
@@ -82,6 +83,16 @@ export function EditorToolbar(props: {
         aria-label={sidebarLabel}
       >
         <Icon name="menu" />
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        onClick={props.onQuickSwitch}
+        title={t("wiki.quickSwitcher")}
+        aria-label={t("wiki.quickSwitcher")}
+        aria-keyshortcuts="Control+O Meta+O"
+      >
+        <Icon name="search" />
       </button>
       <div class="spacer" />
       <CollabButton

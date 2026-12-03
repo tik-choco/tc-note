@@ -3,6 +3,7 @@ import { listNotes, loadNote, saveNote, setNoteFolder, type NoteMeta } from "../
 import { schedulePublishNoteDocIndex } from "../lib/noteDocExport";
 import { splitBlocks } from "../lib/blocks";
 import { newId } from "../lib/util";
+import { canRewriteTitle, resolveWikiLink, rewriteWikiLinks } from "../lib/wikiLinks";
 import { subscribeNoteChanges } from "../lib/noteChanges";
 
 const AUTOSAVE_DELAY_MS = 800;
@@ -22,7 +23,7 @@ function titleFromContent(markdown: string): string {
 // Owns the "currently open note" editing session: which note is active, its
 // title/content/block state, and autosave. Notes list ownership stays with
 // the caller since folders/favorites also mutate it.
-export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => void) {
+export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => void, onLinkUpdateFailed?: () => void) {
   const [activeId, updateActiveId] = useState<string>(() => newId());
   // Empty title = "auto" — the sidebar name is derived from the first content
   // line at save time, and the editor shows the "Untitled" placeholder.
@@ -34,7 +35,8 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
   // "save-error:<detail>"/"load-error:<detail>". EditorToolbar maps this to a
   // translated string at render time.
   const [status, setStatus] = useState<string>("");
-  const [dirty, setDirty] = useState(false);
+  const saveQueue = useRef(Promise.resolve(true));
+  const navigation = useRef(0);
 
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const savedRef = useRef<{ id: string; title: string; content: string }>({
@@ -45,9 +47,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
   const saveTimerRef = useRef<number | undefined>(undefined);
   const savedIndicatorTimerRef = useRef<number | undefined>(undefined);
   // A note created "inside a folder" (a folder's + button) isn't persisted
-  // until the user types — so remember the target folder and apply it the
-  // moment that note first saves. Keeps the "never persist an empty note" rule
-  // intact while still filing the note where the user asked.
+  // until it has a title or body. Apply its destination on the first save.
   const pendingFolderRef = useRef<{ id: string; folderId: string } | null>(null);
   const currentRef = useRef({ activeId, title, content, notes });
   currentRef.current = { activeId, title, content, notes };
@@ -86,7 +86,6 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
       setContent("");
       setBlocksSnapshot([""]);
       setActiveBlockIndex(null);
-      setDirty(false);
       setStatus("");
       return;
     }
@@ -107,22 +106,48 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
       setContent(markdown);
       setBlocksSnapshot(splitBlocks(markdown));
       setActiveBlockIndex(null);
-      setDirty(false);
       setStatus("");
     }).catch((error) => console.warn("note refresh failed", error));
   }), []);
 
-  async function flushSave(id: string, t: string, c: string) {
+  function flushSave(id: string) {
+    const next = saveQueue.current.then(() => saveCurrent(id));
+    saveQueue.current = next;
+    return next;
+  }
+
+  async function saveCurrent(id: string): Promise<boolean> {
+    const { activeId: currentId, title: t, content: c } = currentRef.current;
+    if (currentId !== id) return true;
     const saved = savedRef.current;
-    if (saved.id === id && saved.title === t && saved.content === c) return;
+    if (saved.id === id && saved.title === t && saved.content === c) return true;
     // The user never named the note — fall back to the note's own first
     // line so the sidebar shows something meaningful instead of a pile of
     // indistinguishable "Untitled" entries.
     const effectiveTitle = t.trim() === "" ? titleFromContent(c) : t;
     try {
+      const index = listNotes();
+      const previous = index.find((note) => note.id === id);
+      if (!previous && !c.trim() && !t.trim()) return true;
       setStatus("saving");
-      await saveNote(id, effectiveTitle, c);
-      savedRef.current = { id, title: t, content: c };
+      const rename = previous && canRewriteTitle(index, id, previous.title, effectiveTitle);
+      const markdown = rename ? rewriteWikiLinks(c, previous.title, effectiveTitle) : c;
+      await saveNote(id, effectiveTitle, markdown);
+      savedRef.current = { id, title: t, content: markdown };
+      if (rename) {
+        const current = currentRef.current;
+        const updated = rewriteWikiLinks(current.content, previous.title, effectiveTitle);
+        if (current.activeId === id && updated !== current.content) {
+          setContent(updated);
+          setBlocksSnapshot(splitBlocks(updated));
+        }
+        const results = await Promise.allSettled(index.filter((note) => note.id !== id).map(async (note) => {
+          const body = await loadNote(note.id);
+          const rewritten = rewriteWikiLinks(body, previous.title, effectiveTitle);
+          if (rewritten !== body) await saveNote(note.id, note.title, rewritten, note);
+        }));
+        if (results.some((result) => result.status === "rejected")) onLinkUpdateFailed?.();
+      }
       // Land the note in its intended folder on its first save (see
       // pendingFolderRef) before we read the list back, so it appears filed.
       const pending = pendingFolderRef.current;
@@ -135,38 +160,36 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
       // lib/noteDocExport.ts) — best-effort and debounced, so it never
       // delays or interferes with the save itself.
       schedulePublishNoteDocIndex();
-      setDirty(false);
       setStatus("saved");
       // Auto-dismiss the "saved" indicator so it doesn't linger as visual noise.
       window.clearTimeout(savedIndicatorTimerRef.current);
       savedIndicatorTimerRef.current = window.setTimeout(() => {
         setStatus((prev) => (prev === "saved" ? "" : prev));
       }, SAVED_INDICATOR_MS);
+      return true;
     } catch (err) {
       setStatus(`save-error:${String(err)}`);
+      return false;
     }
   }
 
   // Autosave: debounce edits, then persist via mistlib's storage_add. Never
-  // persist a brand-new, still-empty note just because it exists — only
-  // once the user has actually typed something.
+  // persist a draft until it has a title or body.
   useEffect(() => {
     window.clearTimeout(saveTimerRef.current);
     const saved = savedRef.current;
     if (saved.id === activeId && saved.title === title && saved.content === content) return;
     const alreadyPersisted = notes.some((n) => n.id === activeId);
-    if (content.trim() === "" && !alreadyPersisted) return;
-    setDirty(true);
+    if (content.trim() === "" && title.trim() === "" && !alreadyPersisted) return;
     saveTimerRef.current = window.setTimeout(() => {
-      flushSave(activeId, title, content);
+      void flushSave(activeId);
     }, AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(saveTimerRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, title, content]);
 
-  async function switchTo(id: string, initialTitle: string, initialContent: string) {
+  function switchTo(id: string, initialTitle: string, initialContent: string) {
     window.clearTimeout(saveTimerRef.current);
-    if (dirty) await flushSave(activeId, title, content);
 
     setActiveId(id);
     setTitle(initialTitle);
@@ -174,25 +197,40 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
     setBlocksSnapshot(splitBlocks(initialContent));
     setActiveBlockIndex(null);
     savedRef.current = { id, title: initialTitle, content: initialContent };
-    setDirty(false);
   }
 
-  async function selectNote(id: string) {
-    if (id === activeId) return;
+  async function selectNoteWithResult(id: string): Promise<boolean> {
+    const request = ++navigation.current;
+    if (id === currentRef.current.activeId) return true;
+    if (!await flushSave(currentRef.current.activeId) || request !== navigation.current) return false;
     setStatus("loading");
-    const meta = notes.find((n) => n.id === id);
     try {
-      const markdown = await loadNote(id);
+      let meta: NoteMeta | undefined;
+      let markdown: string;
+      for (;;) {
+        meta = listNotes().find((note) => note.id === id);
+        if (!meta) throw new Error("Note is unavailable");
+        markdown = await loadNote(id);
+        if (!await flushSave(currentRef.current.activeId) || request !== navigation.current) return false;
+        const latest = listNotes().find((note) => note.id === id);
+        if (latest?.cid === meta.cid && latest.title === meta.title) break;
+      }
       // If the stored title is just what we would auto-derive anyway (or a
       // legacy "Untitled"), reopen it in "auto" mode so it keeps tracking
       // the first content line instead of freezing at an old value.
-      const stored = meta?.title ?? "";
+      const stored = meta.title;
       const auto = stored === "" || stored === "Untitled" || stored === titleFromContent(markdown);
-      await switchTo(id, auto ? "" : stored, markdown);
+      switchTo(id, auto ? "" : stored, markdown);
       setStatus("");
+      return true;
     } catch (err) {
-      setStatus(`load-error:${String(err)}`);
+      if (request === navigation.current) setStatus(`load-error:${String(err)}`);
+      return false;
     }
+  }
+
+  async function selectNote(id: string) {
+    await selectNoteWithResult(id);
   }
 
   // Opens `id` if a local note with that id already exists, otherwise
@@ -201,23 +239,29 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
   // (a collab room's shared note id, a `?note=` deep link) rather than the
   // locally-generated `newId()` this hook otherwise starts with.
   async function openOrCreateNote(id: string, initialTitle = "", initialContent = "") {
-    if (id === activeId) return;
-    const exists = notes.some((n) => n.id === id);
-    if (exists) {
-      await selectNote(id);
-    } else {
-      await switchTo(id, initialTitle, initialContent);
-    }
+    if (id === currentRef.current.activeId) return true;
+    if (listNotes().some((note) => note.id === id)) return selectNoteWithResult(id);
+    const request = ++navigation.current;
+    if (!await flushSave(currentRef.current.activeId) || request !== navigation.current) return false;
+    switchTo(id, initialTitle, initialContent);
+    return true;
   }
 
-  function startNewNote(folderId: string | null = null) {
+  async function startNewNote(folderId: string | null = null, name = "") {
+    const request = ++navigation.current;
+    if (!await flushSave(currentRef.current.activeId) || request !== navigation.current) return;
+    if (name) {
+      const existing = resolveWikiLink(listNotes(), name);
+      if (existing) {
+        await selectNote(existing.id);
+        return;
+      }
+    }
     const id = newId();
-    // Remember the destination folder (if any) so the first autosave files it.
     pendingFolderRef.current = folderId ? { id, folderId } : null;
     switchTo(id, "", "");
+    setTitle(name);
     setStatus("");
-    // Jump straight into naming the note; the input is empty (placeholder
-    // shows "Untitled"), so typing immediately names it.
     requestAnimationFrame(() => {
       titleInputRef.current?.focus();
     });

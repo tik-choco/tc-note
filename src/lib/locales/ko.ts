@@ -5,6 +5,13 @@
 import type { Entry, TranslationKey } from "../i18n";
 
 export const ko: Record<TranslationKey, Entry> = {
+  "wiki.quickSwitcher": "노트 열기",
+  "wiki.suggestions": "노트 추천",
+  "wiki.titlePlaceholder": "노트 제목으로 검색",
+  "wiki.backlinks": "백링크",
+  "wiki.noBacklinks": "이 노트로 연결되는 노트가 없습니다.",
+  "wiki.incomplete": "일부 노트를 불러오지 못했습니다.",
+  "wiki.updateFailed": "일부 링크를 업데이트하지 못했습니다.",
   "appSettings.openButton": "표시 설정",
   "appSettings.title": "표시 설정",
   "appSettings.language": "언어",

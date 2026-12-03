@@ -209,11 +209,11 @@ describe("importPdfViewerDocument", () => {
 
 describe("importDocument / plain markdown", () => {
   it("creates one note titled after the filename", async () => {
-    const result = await importDocument("My Notes.md", "# hello\nworld", null);
+    const result = await importDocument("My Notes.md", "# hello\nSee [[Project|the project]].", null);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.notes).toHaveLength(1);
-    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "My Notes", "# hello\nworld");
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "My Notes", "# hello\nSee [[Project|the project]].");
   });
 
   it("places the note into the given folder", async () => {

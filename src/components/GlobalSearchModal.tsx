@@ -15,12 +15,13 @@ const RESULT_LIMIT = 50;
 // full bodies. Bodies live behind async wasm storage, so we load them all once
 // on open into a local cache and run the pure `searchNotes` ranking over it.
 export function GlobalSearchModal(props: {
+  titleOnly?: boolean;
   notes: NoteMeta[];
   folders: Folder[];
   onOpenNote: (id: string) => void;
   onClose: () => void;
 }) {
-  const { notes, folders, onOpenNote, onClose } = props;
+  const { notes, folders, onOpenNote, onClose, titleOnly = false } = props;
   const t = useT();
   const modalRef = useModalA11y(onClose);
   const overlayDismiss = useOverlayDismiss(onClose);
@@ -35,6 +36,7 @@ export function GlobalSearchModal(props: {
 
   // Load every note body once, tolerating per-note failures.
   useEffect(() => {
+    if (titleOnly) return;
     let cancelled = false;
     Promise.all(
       notes.map((n) =>
@@ -48,17 +50,19 @@ export function GlobalSearchModal(props: {
     return () => {
       cancelled = true;
     };
-  }, [notes]);
+  }, [notes, titleOnly]);
 
   // Debounce typing so ranking doesn't run on every keystroke.
   useEffect(() => {
+    if (titleOnly) return;
     const id = setTimeout(() => setDebouncedQuery(query), DEBOUNCE_MS);
     return () => clearTimeout(id);
-  }, [query]);
+  }, [query, titleOnly]);
 
+  const searchQuery = titleOnly ? query : debouncedQuery;
   const results = useMemo(
-    () => searchNotes(notes, bodies ?? {}, debouncedQuery, RESULT_LIMIT),
-    [notes, bodies, debouncedQuery],
+    () => searchNotes(notes, titleOnly ? {} : bodies ?? {}, searchQuery, RESULT_LIMIT),
+    [notes, bodies, searchQuery, titleOnly],
   );
 
   // Reset the highlight to the top whenever the result set changes.
@@ -72,8 +76,9 @@ export function GlobalSearchModal(props: {
     el?.scrollIntoView({ block: "nearest" });
   }, [selectedIndex]);
 
-  const loading = bodies === null;
-  const hasQuery = debouncedQuery.trim().length > 0;
+  const loading = !titleOnly && bodies === null;
+  const titleKey = titleOnly ? "wiki.quickSwitcher" : "globalSearch.title";
+  const hasQuery = searchQuery.trim().length > 0;
 
   function handleInputKeyDown(e: JSX.TargetedKeyboardEvent<HTMLInputElement>) {
     // Never navigate/commit mid-IME-composition — that's the user picking a
@@ -107,7 +112,7 @@ export function GlobalSearchModal(props: {
         class="global-search"
         role="dialog"
         aria-modal="true"
-        aria-label={t("globalSearch.title")}
+        aria-label={t(titleKey)}
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
       >
@@ -121,9 +126,9 @@ export function GlobalSearchModal(props: {
             aria-controls="global-search-listbox"
             aria-activedescendant={activeOptionId}
             aria-autocomplete="list"
-            aria-label={t("globalSearch.ariaLabel")}
-            aria-describedby="global-search-hint"
-            placeholder={t("globalSearch.placeholder")}
+            aria-label={t(titleOnly ? "wiki.titlePlaceholder" : "globalSearch.ariaLabel")}
+            aria-describedby={titleOnly ? undefined : "global-search-hint"}
+            placeholder={t(titleOnly ? "wiki.titlePlaceholder" : "globalSearch.placeholder")}
             value={query}
             onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
             onKeyDown={handleInputKeyDown}
@@ -131,9 +136,9 @@ export function GlobalSearchModal(props: {
             spellcheck={false}
           />
         </div>
-        <span id="global-search-hint" class="global-search-sr-only">
+        {!titleOnly && <span id="global-search-hint" class="global-search-sr-only">
           {t("globalSearch.hint")}
-        </span>
+        </span>}
 
         <div class="global-search-body">
           {loading ? (
@@ -152,7 +157,7 @@ export function GlobalSearchModal(props: {
                   class="global-search-results"
                   id="global-search-listbox"
                   role="listbox"
-                  aria-label={t("globalSearch.title")}
+                  aria-label={t(titleKey)}
                   ref={listRef}
                 >
                   {results.map((result, i) => {

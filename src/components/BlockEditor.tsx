@@ -24,6 +24,8 @@ type DropIndicator = { index: number; position: "before" | "after" } | null;
 const IMAGE_PASTE_PROCESSING_DELAY_MS = 400;
 
 export function BlockEditor(props: {
+  wikiTitles?: readonly string[];
+  onOpenWikiLink?: (title: string) => void;
   titleInputRef: Ref<HTMLInputElement>;
   title: string;
   onTitleChange: (title: string) => void;
@@ -276,6 +278,8 @@ export function BlockEditor(props: {
           </button>
           <InsertMenu className="block-gutter-insert" title={t("blockEditor.insertBelow")} onInsert={(scaffold, focus) => onInsertAfter(i, scaffold, focus)} />
           <Block
+            wikiTitles={props.wikiTitles}
+            onOpenWikiLink={props.onOpenWikiLink}
             index={i}
             text={block}
             active={activeBlockIndex === i}

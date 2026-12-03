@@ -15,6 +15,13 @@ export type Params = Record<string, string | number>;
 export type Entry = string | ((params: Params) => string);
 
 const dict = {
+  "wiki.quickSwitcher": { ja: "ノートを開く", en: "Open note" },
+  "wiki.suggestions": { ja: "ノートの候補", en: "Note suggestions" },
+  "wiki.titlePlaceholder": { ja: "ノート名で検索", en: "Search by note title" },
+  "wiki.backlinks": { ja: "被リンク", en: "Backlinks" },
+  "wiki.noBacklinks": { ja: "このノートへのリンクはありません。", en: "No notes link here." },
+  "wiki.incomplete": { ja: "一部のノートを読み込めませんでした。", en: "Some notes could not be loaded." },
+  "wiki.updateFailed": { ja: "一部のリンクを更新できませんでした。", en: "Some links could not be updated." },
   "appSettings.openButton": { ja: "表示設定", en: "Display settings" },
   "appSettings.title": { ja: "表示設定", en: "Display settings" },
   "appSettings.language": { ja: "言語", en: "Language" },

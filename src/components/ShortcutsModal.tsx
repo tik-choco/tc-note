@@ -31,6 +31,7 @@ const GROUPS: Group[] = [
     rows: [
       { labelKey: "appSettings.shortcuts.newNote", combo: ["Alt", "N"] },
       { labelKey: "appSettings.shortcuts.search", combo: ["Mod", "K"] },
+      { labelKey: "wiki.quickSwitcher", combo: ["Mod", "O"] },
       { labelKey: "shortcutsModal.globalSearch", combo: ["Mod", "Shift", "F"] },
       { labelKey: "shortcutsModal.toggle", combo: ["Mod", "/"] },
     ],

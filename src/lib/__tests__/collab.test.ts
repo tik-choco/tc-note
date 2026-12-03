@@ -191,14 +191,14 @@ describe("CollabSession real-time sync", () => {
     await a.join("room1");
     a.transact(() => {
       a.order.push(["b1"]);
-      a.blockContents.set("b1", "hello from A");
+      a.blockContents.set("b1", "See [[Project|the project]].");
     });
 
     const b = new CollabSession(BOB, {}, makeNodeAccess("b"));
     await b.join("room1");
 
     expect(b.order.toArray()).toEqual(["b1"]);
-    expect(b.blockContents.get("b1")).toBe("hello from A");
+    expect(b.blockContents.get("b1")).toBe("See [[Project|the project]].");
 
     a.destroy();
     b.destroy();
