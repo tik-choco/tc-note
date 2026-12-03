@@ -20,6 +20,7 @@ const SAMPLE_PARAMS = {
   skipped: 1,
   time: "12:00",
   error: "boom",
+  shortcut: "Alt+N",
 };
 
 describe("i18n coverage", () => {

@@ -213,9 +213,15 @@ const dict = {
   "sidebar.searchPlaceholder": { ja: "タイトルを検索", en: "Search titles" },
   "sidebar.searchTitle": { ja: "検索 (Ctrl+K)", en: "Search (Ctrl+K)" },
   "sidebar.searchAriaLabel": { ja: "検索", en: "Search" },
-  "sidebar.emptyHint": {
-    ja: "＋ ボタンから最初のノートを作成しましょう",
-    en: "Create your first note with the + button",
+  // First-run empty state (NotesEmptyState.tsx), shown while there are no notes.
+  "sidebar.emptyState.purpose": {
+    ja: "TC Note は、Markdownでメモを書いて整理できるノートアプリです。",
+    en: "TC Note is a place to write and organize your notes in Markdown.",
+  },
+  "sidebar.emptyState.create": { ja: "最初のノートを作成", en: "Create your first note" },
+  "sidebar.emptyState.shortcut": {
+    ja: (params) => `${params.shortcut} でも新規ノートを作成できます`,
+    en: (params) => `Or press ${params.shortcut} to start a new note`,
   },
   "sidebar.favorites": { ja: "お気に入り", en: "Favorites" },
   "sidebar.notebooks": { ja: "ノートブック", en: "Notebooks" },

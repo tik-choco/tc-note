@@ -4,6 +4,7 @@ import type { Folder, NoteMeta } from "../lib/mistlib";
 import type { CollabStatus } from "../lib/collab";
 import { isImeComposing, UNFILED } from "../lib/util";
 import { NoteList } from "./NoteList";
+import { NotesEmptyState } from "./NotesEmptyState";
 import { NoteBulkBar } from "./NoteBulkBar";
 import { FolderShareButton } from "./FolderShareButton";
 import type { NoteSelection } from "../hooks/useNoteSelection";
@@ -265,14 +266,7 @@ export function Sidebar(props: {
       </div>
 
       <div class="sidebar-scroll">
-        {!hasAnyNotes && (
-          <div class="sidebar-empty-hint">
-            <span class="sidebar-empty-hint-icon" aria-hidden="true">
-              <Icon name="edit" size={22} />
-            </span>
-            <p>{t("sidebar.emptyHint")}</p>
-          </div>
-        )}
+        <NotesEmptyState noteCount={hasAnyNotes ? 1 : 0} t={t} onCreateNote={onNewNote} />
 
         {favorites.length > 0 && (
           <div class="note-section">

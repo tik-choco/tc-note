@@ -26,6 +26,30 @@
   margin: 0;
 }
 
+.sidebar-empty-hint-create {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.sidebar-empty-hint-create:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.sidebar-empty-hint-shortcut {
+  font-size: 12px;
+}
+
 .note-section {
   display: flex;
   flex-direction: column;
