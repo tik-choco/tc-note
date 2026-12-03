@@ -1,11 +1,12 @@
 import { useRef, useState } from "preact/hooks";
 import type { JSX, Ref } from "preact";
 import type { Folder, NoteMeta } from "../lib/mistlib";
-import type { CollabStatus } from "../lib/collab";
+import { folderSync } from "../lib/folderSync";
 import { isImeComposing, UNFILED } from "../lib/util";
 import { NoteList } from "./NoteList";
 import { NotesEmptyState } from "./NotesEmptyState";
 import { NoteBulkBar } from "./NoteBulkBar";
+import { FolderDeleteButton } from "./FolderActions";
 import { FolderShareButton } from "./FolderShareButton";
 import type { NoteSelection } from "../hooks/useNoteSelection";
 import { useT } from "../hooks/useAppSettings";
@@ -61,15 +62,7 @@ export function Sidebar(props: {
   onCancelCreateFolder: () => void;
   onStartCreateFolder: () => void;
   onDeleteFolder: (id: string, name: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) => void;
-  onSetFolderRoom: (folderId: string, roomId: string | null, isNew: boolean) => void;
-  /** The *folder* room id backing the collab session's current join, or null when
-   * the live session isn't folder-sourced (or there is none) — lets a folder's
-   * share popover tell whether it's the folder actually connected right now, vs.
-   * merely configured but not the active note's folder. Compared against
-   * `folder.roomId` rather than the joined room id because the session joins a
-   * room derived per note from it (see deriveNoteRoomId). */
-  collabActiveFolderRoomId: string | null;
-  collabStatus: CollabStatus;
+  onSetFolderRoom: (folderId: string, roomId: string | null) => void;
   /** Notes the user shared explicitly this session (see useCollab) — drives the
    * per-row share marker together with each note's folder. */
   manuallySharedNoteIds: ReadonlySet<string>;
@@ -117,8 +110,6 @@ export function Sidebar(props: {
     onStartCreateFolder,
     onDeleteFolder,
     onSetFolderRoom,
-    collabActiveFolderRoomId,
-    collabStatus,
     manuallySharedNoteIds,
     connectedNoteId,
     activeId,
@@ -329,7 +320,7 @@ export function Sidebar(props: {
             return (
               <div class="folder-group" key={folder.id}>
                 <div
-                  class={`folder-header ${folder.roomId ? "folder-header--shared" : ""} ${
+                  class={`folder-header ${folder.shared ? "folder-header--shared" : ""} ${
                     dragOverTarget === folder.id ? "drop-target" : ""
                   }`}
                   {...dropHandlers(folder.id, folder.id)}
@@ -366,17 +357,10 @@ export function Sidebar(props: {
                   <FolderShareButton
                     folder={folder}
                     onSetRoom={onSetFolderRoom}
-                    liveStatus={folder.roomId && folder.roomId === collabActiveFolderRoomId ? collabStatus : null}
+                    peerCount={folder.roomId ? folderSync.livePeers(folder.roomId).length : 0}
+                    liveStatus={folder.shared && folder.roomId ? folderSync.status(folder.roomId) : null}
                   />
-                  <button
-                    type="button"
-                    class="delete folder-delete"
-                    onClick={(e) => onDeleteFolder(folder.id, folder.name, e)}
-                    aria-label={t("sidebar.deleteFolder")}
-                    title={t("sidebar.deleteFolder")}
-                  >
-                    <Icon name="delete" size={15} />
-                  </button>
+                  <FolderDeleteButton folder={folder} onDelete={onDeleteFolder} />
                 </div>
                 {expanded && (
                   <NoteList

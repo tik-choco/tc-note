@@ -5,8 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { noteShareState, type Folder } from "../mistlib";
 
-const SHARED_FOLDER: Folder = { id: "f1", name: "Shared", parentId: null, roomId: "room-f1" };
-const PLAIN_FOLDER: Folder = { id: "f2", name: "Plain", parentId: null, roomId: null };
+const SHARED_FOLDER: Folder = { id: "f1", name: "Shared", parentId: null, roomId: "room-f1", shared: true };
+const PLAIN_FOLDER: Folder = { id: "f2", name: "Plain", parentId: null, roomId: "private-room", shared: false };
 const FOLDERS = [SHARED_FOLDER, PLAIN_FOLDER];
 
 const none: ReadonlySet<string> = new Set();

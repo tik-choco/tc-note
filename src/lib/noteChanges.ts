@@ -1,4 +1,4 @@
-export type NoteChangeOrigin = "local" | "vault";
+export type NoteChangeOrigin = "local" | "vault" | "folder-vault" | "sync";
 export interface NoteChange {
   origin: NoteChangeOrigin;
   external: boolean;
@@ -33,7 +33,7 @@ export function subscribeNoteChanges(listener: (change: NoteChange) => void): ()
     if (event.key !== EVENT_KEY || !event.newValue) return;
     try {
       const message = JSON.parse(event.newValue) as { origin?: unknown };
-      if (message.origin === "local" || message.origin === "vault") {
+      if (message.origin === "local" || message.origin === "vault" || message.origin === "folder-vault" || message.origin === "sync") {
         listener({ origin: message.origin, external: true });
       }
     } catch {

@@ -106,14 +106,17 @@ export const de: Record<TranslationKey, Entry> = {
   "folderShare.ariaLabel": "Einstellungen zum Teilen des Ordners",
   "folderShare.copyRoomId": "Raum-ID kopieren",
   "folderShare.disable": "Teilen beenden",
-  "folderShare.generateNew": "Mit neuem Raum teilen",
+  "folderShare.generateNew": "Ordner teilen",
+  "folderShare.joinedFolder": "Geteilter Ordner",
+  "folderShare.waitForRestore": "Bitte warte, bis die Ordnersicherung geprüft und die Datenübernahme abgeschlossen ist.",
+  "folderShare.shortIds": "Wer die Raum-ID kennt, kann lesen und bearbeiten. Kurze IDs sind leicht zu erraten.",
   "folderShare.joinPlaceholder": "Vorhandene Raum-ID eingeben",
   "folderShare.joinSubmit": "Mit diesem Raum teilen",
+  "folderShare.revokedRoom": "Diese Ordnereinladung wurde widerrufen.",
   "folderShare.invalidRoomId": "Die Raum-ID ist ungültig",
   "folderShare.disableConfirm": "Teilen dieses Ordners beenden?",
-  "folderShare.explainShared":
-    "Notizen in diesem Ordner werden beim Öffnen gemeinsam bearbeitet – jede in ihrem eigenen Raum",
-  "folderShare.explainIdle": "Nach dem Teilen werden Notizen in diesem Ordner beim Öffnen gemeinsam bearbeitet",
+  "folderShare.explainShared": "Der Raum synchronisiert alle Notizen und umfasst Unterordner.",
+  "folderShare.explainIdle": "Teile den Ordner, um andere zu allen Notizen und Unterordnern einzuladen.",
 
   "import.noContent": "Es wurde kein importierbarer Inhalt gefunden",
   "import.unsupportedFormat": "Nicht unterstütztes Dateiformat (nur .md-Dateien können importiert werden)",
@@ -135,7 +138,7 @@ export const de: Record<TranslationKey, Entry> = {
   "collabButton.displayName": "Anzeigename",
   "collabButton.cursorColor": "Cursorfarbe",
 
-  "collabButton.explainNote": "Geteilt wird nur die gerade geöffnete Notiz",
+  "collabButton.explainNote": "Verschiebe diese Notiz in einen Ordner, um sie zu teilen.",
 
   "collab.startSharing": "Teilen starten",
 

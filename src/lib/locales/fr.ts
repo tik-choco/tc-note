@@ -107,15 +107,17 @@ export const fr: Record<TranslationKey, Entry> = {
   "folderShare.ariaLabel": "Paramètres de partage du dossier",
   "folderShare.copyRoomId": "Copier l'ID de la salle",
   "folderShare.disable": "Arrêter le partage",
-  "folderShare.generateNew": "Partager avec une nouvelle salle",
+  "folderShare.generateNew": "Partager le dossier",
+  "folderShare.joinedFolder": "Dossier partagé",
+  "folderShare.waitForRestore": "Patientez pendant la vérification de la sauvegarde du dossier et la migration des notes.",
+  "folderShare.shortIds": "Toute personne qui connaît l’identifiant du salon peut lire et modifier les notes. Les identifiants courts sont faciles à deviner.",
   "folderShare.joinPlaceholder": "Saisir un ID de salle existant",
   "folderShare.joinSubmit": "Partager avec cette salle",
+  "folderShare.revokedRoom": "Cette invitation au dossier a été révoquée.",
   "folderShare.invalidRoomId": "L'ID de salle n'est pas valide",
   "folderShare.disableConfirm": "Arrêter de partager ce dossier ?",
-  "folderShare.explainShared":
-    "Les notes de ce dossier passent en édition collaborative à leur ouverture, chacune dans sa propre salle",
-  "folderShare.explainIdle":
-    "Une fois le dossier partagé, ses notes passent en édition collaborative à leur ouverture",
+  "folderShare.explainShared": "Le salon synchronise toutes les notes et inclut les sous-dossiers.",
+  "folderShare.explainIdle": "Partagez ce dossier pour inviter d’autres personnes à accéder à ses notes et sous-dossiers.",
 
   "import.noContent": "Aucun contenu importable n'a été trouvé",
   "import.unsupportedFormat": "Format de fichier non pris en charge (seuls les fichiers .md peuvent être importés)",
@@ -138,7 +140,7 @@ export const fr: Record<TranslationKey, Entry> = {
   "collabButton.displayName": "Nom affiché",
   "collabButton.cursorColor": "Couleur du curseur",
 
-  "collabButton.explainNote": "Seule la note actuellement ouverte est partagée",
+  "collabButton.explainNote": "Déplacez cette note dans un dossier pour la partager.",
 
   "collab.startSharing": "Démarrer le partage",
 

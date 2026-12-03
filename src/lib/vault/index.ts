@@ -2,6 +2,8 @@ import { createMistVaultTransport, createVault } from "@tik-choco/mistvault";
 import { storage_add, storage_get } from "@tik-choco/mistlib-web";
 import { createSharedMistNode, currentNodeId, ensureMistNode } from "../mistNode";
 import { createVaultAdapter } from "./adapter";
+import { INDEX_NOTES_KEY } from "./transfers";
+import { createNoteScopeVaults } from "./scopes";
 
 const storageAdd = async (name: string, bytes: Uint8Array): Promise<string> => {
   await ensureMistNode();
@@ -13,11 +15,38 @@ const storageGet = async (cid: string): Promise<Uint8Array> => {
   return storage_get(cid);
 };
 
-export const vault = createVault({
-  adapter: createVaultAdapter(),
-  transport: () => createMistVaultTransport({
-    createNode: () => createSharedMistNode(currentNodeId()),
-    storageAdd,
-    storageGet,
-  }),
+const transportFor = () => createMistVaultTransport({
+  createNode: () => createSharedMistNode(currentNodeId()),
+  storageAdd,
+  storageGet,
 });
+
+export const vault = createVault({ adapter: createVaultAdapter(), transport: transportFor });
+// Read an existing personal head once when upgrading a device with a cached watermark.
+if (vault.getView().lastSeq && !localStorage.getItem(INDEX_NOTES_KEY)) void vault.restoreNow();
+
+let folderVaults: ReturnType<typeof createNoteScopeVaults> | undefined;
+const listeners = new Set<() => void>();
+const notify = () => { for (const listener of listeners) listener(); };
+
+export const getFolderVault = (room: string | null | undefined) => room ? folderVaults?.get(room) : undefined;
+export const folderVaultRooms = () => folderVaults?.rooms() ?? [];
+export const subscribeFolderVaults = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+export const prepareDeleteOldFolderHead = (room: string) => folderVaults?.prepareDeleteOldHead(room);
+
+export function startFolderVaults(room: string | null, inviteSetting: unknown) {
+  const scopes = createNoteScopeVaults({ nodeId: currentNodeId(), transportFor });
+  folderVaults = scopes;
+  if (room) scopes.hint(room, inviteSetting);
+  const unsubscribe = scopes.subscribe(notify);
+  const stop = scopes.start();
+  return () => {
+    unsubscribe();
+    stop();
+    folderVaults = undefined;
+    notify();
+  };
+}

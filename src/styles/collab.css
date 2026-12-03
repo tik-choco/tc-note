@@ -335,7 +335,8 @@
 .folder-share-popover {
   position: fixed;
   z-index: 20;
-  width: 240px;
+  width: min(320px, calc(100vw - 16px));
+  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);

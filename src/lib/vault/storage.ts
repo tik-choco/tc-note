@@ -1,5 +1,5 @@
-export function writeStores(values: Record<string, string | null>, preserveOrder = false): void {
-  const originals = Object.fromEntries(Object.keys(values).map((key) => [key, localStorage.getItem(key)]));
+export function writeStores(values: Record<string, string | null>, preserveOrder = false, storage = localStorage): void {
+  const originals = Object.fromEntries(Object.keys(values).map((key) => [key, storage.getItem(key)]));
   const keys = Object.keys(values).filter((key) => values[key] !== originals[key]);
   if (!preserveOrder) {
     // Keep space freed by shrinking values available until rollback has finished.
@@ -7,8 +7,8 @@ export function writeStores(values: Record<string, string | null>, preserveOrder
       ((values[a]?.length ?? 0) - (originals[a]?.length ?? 0)));
   }
   const put = (key: string, value: string | null) => {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
+    if (value === null) storage.removeItem(key);
+    else storage.setItem(key, value);
   };
   const written: string[] = [];
   try {

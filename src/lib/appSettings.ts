@@ -2,7 +2,10 @@
 // Mirrors the pattern used by llmSettings.ts: JSON in localStorage, parsed
 // defensively (never trust stored content), immutable update helpers.
 
-const SETTINGS_KEY = "tc-note:app-settings";
+import { notifyNoteChange } from "./noteChanges";
+import { nextTimestamp, validTimestamp } from "./vault/metadata";
+
+export const APP_SETTINGS_KEY = "tc-note:app-settings";
 
 /** "system" follows the OS's prefers-color-scheme; light/dark are explicit overrides. */
 export type Theme = "light" | "dark" | "system";
@@ -14,6 +17,10 @@ export const LANGUAGES: Language[] = ["ja", "en", "zh", "zh-CN", "zh-TW", "es", 
 export interface AppSettings {
   theme: Theme;
   language: Language;
+}
+
+export interface AppSettingsRevision extends AppSettings {
+  updatedAt: number;
 }
 
 // Light is the deliberate default regardless of OS preference — see the
@@ -31,23 +38,32 @@ function isLanguage(value: unknown): value is Language {
   return typeof value === "string" && (LANGUAGES as string[]).includes(value);
 }
 
-function isAppSettings(value: unknown): value is AppSettings {
+export function isAppSettings(value: unknown): value is AppSettings {
   if (!value || typeof value !== "object") return false;
   const s = value as Record<string, unknown>;
   return isTheme(s.theme) && isLanguage(s.language);
 }
 
 export function loadAppSettings(): AppSettings {
+  const revision = readAppSettingsRevision();
+  return revision ? { theme: revision.theme, language: revision.language } : DEFAULT_APP_SETTINGS;
+}
+
+export function readAppSettingsRevision(): AppSettingsRevision | null {
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return DEFAULT_APP_SETTINGS;
+    const raw = localStorage.getItem(APP_SETTINGS_KEY);
+    if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return isAppSettings(parsed) ? parsed : DEFAULT_APP_SETTINGS;
+    return isAppSettings(parsed) ? { theme: parsed.theme, language: parsed.language,
+      updatedAt: validTimestamp((parsed as Partial<AppSettingsRevision>).updatedAt) ?
+        (parsed as AppSettingsRevision).updatedAt : 0 } : null;
   } catch {
-    return DEFAULT_APP_SETTINGS;
+    return null;
   }
 }
 
 export function saveAppSettings(settings: AppSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  const current = readAppSettingsRevision();
+  localStorage.setItem(APP_SETTINGS_KEY, JSON.stringify({ ...settings, updatedAt: nextTimestamp(current?.updatedAt ?? 0) }));
+  notifyNoteChange("local");
 }

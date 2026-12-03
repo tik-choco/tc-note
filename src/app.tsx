@@ -1,5 +1,6 @@
 import { resolveWikiLink } from "./lib/wikiLinks";
 import { BacklinksPanel } from "./components/BacklinksPanel";
+import { roomRevoked } from "./lib/vault/indexMetadata";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import {
@@ -7,6 +8,8 @@ import {
   deleteFolder,
   deleteNote,
   listFolders,
+  joinFolder,
+  migrateFolderRooms,
   listNotes,
   restoreFolder,
   restoreNote,
@@ -28,11 +31,15 @@ import { readShared, subscribeShared } from "./lib/sharedBus";
 import { schedulePublishNoteDocIndex } from "./lib/noteDocExport";
 import { subscribeNoteChanges } from "./lib/noteChanges";
 import { captureVaultLink, hasPendingVaultLink } from "./lib/vault/link";
+import { folderRestorePending } from "./lib/vault/folderLifecycle";
+import { prepareDeleteOldFolderHead, startFolderVaults } from "./lib/vault";
 import { createBlockActions } from "./lib/blockActions";
 import { useNoteSession } from "./hooks/useNoteSession";
 import { useNoteSelection } from "./hooks/useNoteSelection";
 import { useNoteUrlSync } from "./hooks/useNoteUrlSync";
 import { useToast } from "./hooks/useToast";
+import { folderSync } from "./lib/folderSync";
+import { validRoom } from "./lib/folderRecords";
 import { useCollab } from "./hooks/useCollab";
 import { useLlmSettings } from "./hooks/useLlmSettings";
 import { useLlmNet } from "./hooks/useLlmNet";
@@ -59,11 +66,13 @@ import {
 } from "./lib/onboarding";
 import "./app.css";
 
+const noManualShares = new Set<string>();
+
 export function App() {
   const t = useT();
   const { language } = useAppSettings();
   const [notes, setNotes] = useState<NoteMeta[]>(() => listNotes());
-  const [folders, setFolders] = useState<Folder[]>(() => listFolders());
+  const [folders, setFolders] = useState<Folder[]>(() => { migrateFolderRooms(); return listFolders(); });
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
     () => new Set(listFolders().map((f) => f.id)),
   );
@@ -81,7 +90,8 @@ export function App() {
   const { toasts, showToast, dismissToast } = useToast();
   const session = useNoteSession(notes, setNotes, () => showToast(t("wiki.updateFailed")));
   useEffect(() => subscribeNoteChanges((change) => {
-    if (change.origin !== "vault" && !change.external) return;
+    if (change.origin === "local" && !change.external) return;
+    migrateFolderRooms();
     setNotes(listNotes());
     setFolders(listFolders());
     schedulePublishNoteDocIndex();
@@ -230,6 +240,16 @@ export function App() {
   const activeFolder = activeMeta?.folderId ? folders.find((f) => f.id === activeMeta.folderId) : undefined;
   const folderRoomId = activeFolder?.roomId ?? null;
 
+  const invite = useRef(new URLSearchParams(window.location.search));
+  const [, refreshRooms] = useState(0);
+  useEffect(() => {
+    const off = folderSync.subscribe(() => refreshRooms(n => n + 1));
+    folderSync.start();
+    const room = invite.current.get("room");
+    const stopVaults = startFolderVaults(validRoom(room) ? room : null, invite.current.get("mistl"));
+    return () => { stopVaults(); off(); folderSync.dispose(); };
+  }, []);
+
   const collab = useCollab({
     title,
     blocksSnapshot,
@@ -238,102 +258,52 @@ export function App() {
     setContent: session.setContent,
     activeBlockIndex,
     noteId: activeId,
-    onAdoptNoteId: session.openOrCreateNote,
     folderRoomId,
-    onRoomContentReplaced: () => showToast(t("app.roomContentReplaced")),
   });
 
   const llmNet = useLlmNet({
     shared: llmSettings.shared, settings: llmSettings.settings, settingsOpen,
   });
 
-  // Auto-join a room named in the URL (?room=xxx) on first load, e.g. after
-  // opening an invite link. An accompanying `?note=<id>` names the sharer's
-  // note. If it already exists locally, useNoteUrlSync's own deep-link
-  // effect opens it; if it doesn't (first time seeing this shared note),
-  // create it here *before* joining so content lands there from the start,
-  // rather than waiting for the room's `meta` noteId to sync in and trigger
-  // the adoption path in useCollab.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const roomId = params.get("room");
-    const noteIdFromUrl = params.get("note");
-    if (!roomId) return;
-    const alreadyExists = noteIdFromUrl && notes.some((n) => n.id === noteIdFromUrl);
-    console.debug("[collab] mount: URL invite link detected", {
-      roomId,
-      noteIdFromUrl,
-      alreadyExists: !!alreadyExists,
-    });
-    const opened =
-      noteIdFromUrl && !alreadyExists ? session.openOrCreateNote(noteIdFromUrl) : Promise.resolve();
-    if (noteIdFromUrl && !alreadyExists) {
-      console.debug("[collab] mount: opening/creating note from URL before join", { noteId: noteIdFromUrl });
-    }
-    // A malformed ?room= (edited by hand, truncated link, expired invite)
-    // must not surface as an unhandled rejection — tell the user via toast
-    // instead of leaving them silently un-joined.
-    opened
-      .then((ready) => {
-        if (ready === false) return;
-        console.debug("[collab] mount: joining room from URL", { roomId });
-        // Attach the room to the invited note explicitly: opening it (here or
-        // via useNoteUrlSync's deep-link effect) is asynchronous, so the
-        // active note may still be the previous one at this point, and the
-        // room would otherwise be recorded against — and then dropped with —
-        // whichever note that was.
-        return collab.joinRoom(roomId, { forNoteId: noteIdFromUrl ?? undefined });
-      })
-      .catch((err) => {
-        console.debug("[collab] mount: joinRoom from URL failed", { roomId, err });
-        showToast(t("app.joinRoomFailed"));
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Keeps `?room=` pointing at the room the user explicitly joined, and only
-  // while they're on the note they joined it for — the `note` param moves
-  // with the active note (see useNoteUrlSync), so a room left behind in the
-  // URL would, on the next reload, be read back as an invite and pull an
-  // unrelated note into it. Folder-derived rooms are deliberately left out:
-  // they're re-derived from the folder on load anyway, and pinning one here
-  // would outlive the folder's sharing being turned off.
-  //
-  // Declared after useNoteUrlSync's hook call so it reads a `location` that
-  // already has the current `note` param when both update in one commit.
-  useEffect(() => {
+    const room = invite.current.get("room");
+    if (!room) return;
+    if (roomRevoked(room)) { showToast(t("folderShare.revokedRoom")); return; }
+    if (!validRoom(room)) { showToast(t("app.joinRoomFailed")); return; }
+    const folder = joinFolder(room, t("folderShare.joinedFolder"));
+    setFolders(listFolders());
+    setExpandedFolders(prev => new Set(prev).add(folder.id));
+    folderSync.prioritize(room);
     const url = new URL(window.location.href);
-    const current = url.searchParams.get("room");
-    const next = collab.roomSource === "manual" ? collab.roomId : null;
-    if (current === next) return;
-    if (next) url.searchParams.set("room", next);
-    else url.searchParams.delete("room");
+    url.searchParams.delete("room");
+    url.searchParams.delete("mistl");
     window.history.replaceState(window.history.state, "", url.toString());
-  }, [collab.roomId, collab.roomSource]);
+  }, []);
+  useEffect(() => {
+    const room = invite.current.get("room");
+    const id = invite.current.get("note");
+    const folder = folders.find(f => f.roomId === room);
+    if (id && folder && notes.some(n => n.id === id && n.folderId === folder.id)) {
+      invite.current.delete("note");
+      void session.selectNote(id);
+    }
+  }, [notes, folders]);
 
   function handleCollabShare() {
-    const roomId = collab.roomId ?? crypto.randomUUID();
-    // Always a brand-new room (CollabButton only calls this when there's no
-    // active room), so nobody else could have content for it yet — seed
-    // immediately rather than waiting on the empty-room fallback.
-    // join() failures already surface via collab.status ("error"), shown in
-    // the popover — nothing further to do here besides not leaving an
-    // unhandled rejection if the connection attempt fails.
-    collab.joinRoom(roomId, { seed: true }).catch(() => {});
+    if (activeFolder && folderRoomId) setFolders(setFolderRoom(activeFolder.id, folderRoomId));
   }
-
-  // Returns an error message to show inline in the popover, or null on success.
-  async function handleCollabJoinById(roomId: string): Promise<string | null> {
-    try {
-      await collab.joinRoom(roomId);
-      return null;
-    } catch (err) {
-      return err instanceof Error ? err.message : t("app.joinRoomFailed");
-    }
+  async function handleCollabJoinById(input: string): Promise<string | null> {
+    const room = input.trim();
+    if (roomRevoked(room)) return t("folderShare.revokedRoom");
+    if (!validRoom(room)) return t("useCollab.invalidRoomId");
+    const folder = joinFolder(room, t("folderShare.joinedFolder"));
+    setFolders(listFolders());
+    setExpandedFolders(prev => new Set(prev).add(folder.id));
+    folderSync.prioritize(room);
+    return null;
   }
-
   function handleCollabLeave() {
-    collab.leaveRoom();
+    if (activeFolder) handleSetFolderRoom(activeFolder.id, null);
   }
 
   // The browser tab shows the note being edited.
@@ -398,7 +368,7 @@ export function App() {
   function handleDeleteFolder(id: string, name: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) {
     e.stopPropagation();
     const folder = folders.find((f) => f.id === id);
-    if (!folder) return;
+    if (!folder || folderRestorePending(folder.roomId)) return;
     const affectedNoteIds = notes.filter((n) => n.folderId === id).map((n) => n.id);
 
     const result = deleteFolder(id);
@@ -469,9 +439,13 @@ export function App() {
     setNotes(index.slice().sort((a, b) => b.updatedAt - a.updatedAt));
   }
 
-  function handleSetFolderRoom(folderId: string, roomId: string | null, isNew: boolean) {
-    if (isNew && roomId) collab.markNextFolderJoinAsNew(roomId);
-    setFolders(setFolderRoom(folderId, roomId));
+  function handleSetFolderRoom(folderId: string, roomId: string | null) {
+    const oldRoom = roomId === null ? folders.find(folder => folder.id === folderId)?.roomId : null;
+    // Capture election and the acknowledged head while this room is still joined.
+    const deleteOldHead = oldRoom ? prepareDeleteOldFolderHead(oldRoom) : undefined;
+    const next = setFolderRoom(folderId, roomId);
+    setFolders(next);
+    if (oldRoom && next.some(folder => folder.id === folderId && folder.roomId !== oldRoom)) void deleteOldHead?.();
   }
 
   function handleDelete(id: string, name: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) {
@@ -820,12 +794,8 @@ export function App() {
         onStartCreateFolder={() => setCreatingFolder((v) => !v)}
         onDeleteFolder={handleDeleteFolder}
         onSetFolderRoom={handleSetFolderRoom}
-        collabActiveFolderRoomId={collab.roomSource === "folder" ? folderRoomId : null}
-        collabStatus={collab.status}
-        manuallySharedNoteIds={collab.manuallySharedNoteIds}
-        // Room membership is per note, so the connected room is always the
-        // active note's (see useCollab's resolveTargetRoom).
-        connectedNoteId={collab.status === "connected" ? activeId : null}
+        manuallySharedNoteIds={noManualShares}
+        connectedNoteId={activeFolder?.shared && collab.peers.length > 0 ? activeId : null}
         activeId={activeId}
         onSelectNote={handleSelectNote}
         onDeleteNote={handleDelete}
@@ -851,9 +821,9 @@ export function App() {
           status={session.status}
           onToggleFavorite={handleToggleFavorite}
           activeId={activeId}
-          collabStatus={collab.status}
-          collabRoomId={collab.roomId}
-          collabRoomSource={collab.roomSource}
+          collabStatus={activeFolder?.shared ? collab.status : "idle"}
+          collabRoomId={activeFolder?.shared ? folderRoomId : null}
+          collabRoomSource={activeFolder ? "folder" : null}
           collabPeers={collab.peers}
           collabUser={collab.user}
           onCollabShare={handleCollabShare}

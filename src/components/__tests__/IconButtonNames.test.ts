@@ -7,6 +7,7 @@ import { AiQueueIndicator } from "../AiQueueIndicator";
 import { CollabButton } from "../CollabButton";
 import { EditorToolbar } from "../EditorToolbar";
 import { FolderShareButton } from "../FolderShareButton";
+import { StopSharingButton } from "../FolderActions";
 
 let language: Language;
 
@@ -20,6 +21,10 @@ vi.mock("preact/hooks", async (importOriginal) => ({
 vi.mock("../../hooks/useAppSettings", () => ({
   useT: () => (key: TranslationKey, params?: Params) => translate(language, key, params),
   useAppSettings: () => ({ resolvedTheme: "light", setTheme: vi.fn() }),
+}));
+
+vi.mock("../../hooks/useFolderVault", () => ({
+  useFolderVault: () => ({ vault: undefined, waitingForRestore: false }),
 }));
 
 vi.mock("../../hooks/useAiTaskQueue", () => ({
@@ -61,6 +66,8 @@ function checkButtons(tree: unknown, count: number) {
     } else if (isElement(node)) {
       if (node.type === CollabButton) {
         visit(CollabButton(node.props as unknown as Parameters<typeof CollabButton>[0]));
+      } else if (node.type === StopSharingButton) {
+        visit(StopSharingButton(node.props as unknown as Parameters<typeof StopSharingButton>[0]));
       } else {
         if (node.type === "button" || node.props.role === "button") {
           const label = node.props["aria-label"];
@@ -109,7 +116,7 @@ describe.each(["ja", "en", "zh"] as const)("button names in %s", (locale) => {
     vi.stubGlobal("window", { location: { href: "https://example.test/" } });
     vi.mocked(useState).mockReturnValueOnce([true, noop]);
     const labels = checkButtons(CollabButton({
-      status: roomId ? "connected" : "idle", roomId, roomSource: roomId ? "manual" : null,
+      status: roomId ? "connected" : "idle", roomId, roomSource: "folder",
       peers: [], user, activeNoteId: "note", onShare: noop, onLeave: noop,
       onJoinById: join, onUpdateUser: noop,
     }), 3);
@@ -119,16 +126,18 @@ describe.each(["ja", "en", "zh"] as const)("button names in %s", (locale) => {
   it.each([null, "room"])("names every folder sharing button with room %s", (roomId) => {
     language = locale;
     // Supply the open popover state and its measured position without a DOM.
+    vi.stubGlobal("window", { location: { href: "https://example.test/" }, innerHeight: 800 });
     vi.mocked(useState)
       .mockReturnValueOnce([true, noop])
       .mockReturnValueOnce(["", noop])
       .mockReturnValueOnce([null, noop])
-      .mockReturnValueOnce([false, noop])
+      .mockReturnValueOnce([null, noop])
       .mockReturnValueOnce([{ top: 0, left: 0 }, noop]);
     const labels = checkButtons(FolderShareButton({
-      folder: { ...folder, roomId }, onSetRoom: noop, liveStatus: null,
-    }), 3);
+      folder: { ...folder, roomId, shared: !!roomId }, onSetRoom: noop, liveStatus: null, peerCount: 0,
+    }), roomId ? 4 : 3);
     expect(labels).toContain(t(roomId ? "folderShare.copyRoomId" : "folderShare.joinSubmit"));
+    if (roomId) expect(labels).toContain(t("collabButton.copyLink"));
   });
 
   it("names task rows and both queue actions", () => {

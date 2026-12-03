@@ -7,7 +7,7 @@ import { LANGUAGES, type Language } from "../lib/appSettings";
 import type { TranslationKey } from "../lib/i18n";
 import { requestOnboarding } from "../lib/onboarding";
 import { applyBackup, buildBackup, parseBackup } from "../lib/noteBackup";
-import { vault } from "../lib/vault";
+import { folderVaultRooms, subscribeFolderVaults, vault } from "../lib/vault";
 import { cancelVaultLink, confirmVaultLink, hasPendingVaultLink, subscribeVaultLink } from "../lib/vault/link";
 
 // How long to leave the "imported" toast on screen before reloading, so the
@@ -70,6 +70,14 @@ export function AppSettingsPanel({
   const vaultRef = useRef<HTMLDivElement>(null);
   const [pendingVaultLink, setPendingVaultLink] = useState(hasPendingVaultLink);
   const [vaultLinkError, setVaultLinkError] = useState(false);
+  const [extraRooms, setExtraRooms] = useState(folderVaultRooms);
+
+  useEffect(() => {
+    const update = () => setExtraRooms(folderVaultRooms());
+    const unsubscribe = subscribeFolderVaults(update);
+    update();
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     const update = () => setPendingVaultLink(hasPendingVaultLink());
@@ -224,7 +232,7 @@ export function AppSettingsPanel({
             {vaultLinkError && <p role="status" class="mv-error">{vaultMessage(language, "invalid")}</p>}
           </div>
         )}
-        <VaultPanel controller={vault} locale={language} appName="TC Note" />
+        <VaultPanel controller={vault} locale={language} appName="TC Note" extraRooms={extraRooms} />
       </div>
     </>
   );

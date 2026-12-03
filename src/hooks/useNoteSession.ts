@@ -69,7 +69,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
   }, [updateContent]);
 
   useEffect(() => subscribeNoteChanges((change) => {
-    if (change.origin !== "vault" && !change.external) return;
+    if (change.origin === "local" && !change.external) return;
     const current = currentRef.current;
     const saved = savedRef.current;
     if (saved.id !== current.activeId || saved.title !== current.title || saved.content !== current.content) return;

@@ -153,26 +153,7 @@ function hash64(input: string): string {
   return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
 }
 
-/**
- * The room a note in a shared folder actually joins.
- *
- * A folder's stored `roomId` is a *base* id, not a room anyone joins directly:
- * one mistlib room carries exactly one Y.Doc (see CollabSession's order/
- * blockContents/meta), so if every note in a folder joined the folder's id
- * as-is they would all be editing the same single document — opening a second
- * note in the folder would pour the first note's content into it. Deriving a
- * per-note room from (folder base id, note id) instead gives each note its own
- * doc while keeping "share the folder once" as the user-facing action.
- *
- * Both peers derive this locally, so it only lines up when they agree on the
- * note's id — which is what the `note=` parameter in an invite link
- * establishes (see CollabButton's inviteUrl and useCollab's adoption path).
- *
- * The folder base id is capped at 32 chars in the output so a pasted-in
- * max-length (128 char) folder id can't push the result past ROOM_ID_PATTERN's
- * limit; the hash covers the full untruncated id, so the truncation is
- * cosmetic (it keeps the room recognizable in logs) and not a collision risk.
- */
+/** Legacy per-note room identifier, retained for old callers. */
 export function deriveNoteRoomId(folderRoomId: string, noteId: string): string {
   return `${folderRoomId.slice(0, 32)}-n${hash64(`${folderRoomId}:${noteId}`)}`;
 }
@@ -254,7 +235,7 @@ export class CollabSession {
     this.nodeAccess = nodeAccess;
     this.callbacks = callbacks;
     this.doc.on("update", this.handleDocUpdate);
-    this.awareness.on("change", this.handleAwarenessChange);
+    this.awareness.on("update", this.handleAwarenessChange);
   }
 
   get status_(): CollabStatus {
@@ -274,6 +255,21 @@ export class CollabSession {
     this.doc.transact(fn, LOCAL_ORIGIN);
   }
 
+
+  seed(noteId: string, title: string, blocks: string[]): void {
+    if (this.order.length) return;
+    // Identical persisted snapshots opened simultaneously produce the same Yjs structs.
+    const seed = new Y.Doc();
+    const hash = hash64(JSON.stringify([noteId, title, blocks]));
+    seed.clientID = Number.parseInt(hash.slice(0, 8), 16);
+    const ids = blocks.map((_, index) => hash + "-" + index);
+    seed.getArray<string>("order").push(ids);
+    const contents = seed.getMap<string>("blockContents");
+    blocks.forEach((value, index) => contents.set(ids[index], value));
+    seed.getMap<string>("meta").set("title", title);
+    Y.applyUpdate(this.doc, Y.encodeStateAsUpdate(seed), LOCAL_ORIGIN);
+    seed.destroy();
+  }
 
   setLocalActiveBlock(index: number | null): void {
     const state = (this.awareness.getLocalState() as AwarenessState | null) ?? {
@@ -321,14 +317,15 @@ export class CollabSession {
     const peers: PeerInfo[] = [];
     this.awareness.getStates().forEach((state, clientId) => {
       if (clientId === this.doc.clientID) return;
+      if (!state || typeof state !== "object") return;
       const s = state as Partial<AwarenessState>;
       peers.push({
         clientId,
-        name: clampUserName(s.name ?? "Anonymous"),
-        color: normalizeColor(s.color ?? FALLBACK_COLOR),
-        activeBlock: s.activeBlock ?? null,
+        name: clampUserName(typeof s.name === "string" ? s.name : "Anonymous"),
+        color: normalizeColor(typeof s.color === "string" ? s.color : FALLBACK_COLOR),
+        activeBlock: Number.isSafeInteger(s.activeBlock) && s.activeBlock! >= 0 ? s.activeBlock! : null,
       });
-      if (s.peerId) this.peerIdByClientId.set(clientId, s.peerId);
+      if (typeof s.peerId === "string" && s.peerId.length <= 256) this.peerIdByClientId.set(clientId, s.peerId);
     });
     this.callbacks.onPeersChange?.(peers);
   }
@@ -352,7 +349,7 @@ export class CollabSession {
     this.node.sendMessage(null, encoding.toUint8Array(encoder), DELIVERY_RELIABLE);
   }
 
-  private sendSyncStep1(toId: string): void {
+  private sendSyncStep1(toId: string | null): void {
     if (!this.node) return;
     const encoder = encoding.createEncoder();
     encoding.writeVarUint(encoder, MSG_SYNC);
@@ -360,7 +357,7 @@ export class CollabSession {
     this.node.sendMessage(toId, encoding.toUint8Array(encoder), DELIVERY_RELIABLE);
   }
 
-  private sendFullAwareness(toId: string): void {
+  private sendFullAwareness(toId: string | null): void {
     if (!this.node) return;
     const clientIds = Array.from(this.awareness.getStates().keys());
     if (clientIds.length === 0) return;
@@ -371,6 +368,11 @@ export class CollabSession {
       awarenessProtocol.encodeAwarenessUpdate(this.awareness, clientIds),
     );
     this.node.sendMessage(toId, encoding.toUint8Array(encoder), DELIVERY_RELIABLE);
+  }
+
+  requestDocument(): void {
+    this.sendSyncStep1(null);
+    this.sendFullAwareness(null);
   }
 
   private handleRawMessage(fromId: string, payload: Uint8Array): void {
@@ -456,6 +458,7 @@ export class CollabSession {
       } satisfies AwarenessState);
 
       await node.joinRoom(roomId);
+      if (this.disposed || this.node !== node) return;
       this.setStatus("connected");
       console.debug("[collab] join: connected", { roomId });
     } catch (err) {
@@ -485,7 +488,7 @@ export class CollabSession {
     this.leave();
     this.disposed = true;
     this.doc.off("update", this.handleDocUpdate);
-    this.awareness.off("change", this.handleAwarenessChange);
+    this.awareness.off("update", this.handleAwarenessChange);
     this.awareness.destroy();
     this.doc.destroy();
   }

@@ -9,6 +9,7 @@ import {
   type Theme,
 } from "../lib/appSettings";
 import { translate, type TranslationKey } from "../lib/i18n";
+import { subscribeNoteChanges } from "../lib/noteChanges";
 
 interface AppSettingsContextValue {
   theme: Theme;
@@ -37,6 +38,11 @@ function applyTheme(theme: Theme): void {
 
 export function AppSettingsProvider(props: { children: ComponentChildren }) {
   const [settings, setSettings] = useState<AppSettings>(() => loadAppSettings());
+  useEffect(() => subscribeNoteChanges(({ origin, external }) => {
+    if (origin !== "vault" && !external) return;
+    const next = loadAppSettings();
+    setSettings(current => current.theme === next.theme && current.language === next.language ? current : next);
+  }), []);
   // One live OS-scheme subscription for the whole app; consumers read the
   // resolved theme from context instead of each holding a matchMedia listener.
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);

@@ -1,6 +1,6 @@
 import { storage_add, storage_get } from "@tik-choco/mistlib-web";
 import { ensureMistNode } from "../mistNode";
-import type { VaultState } from "./adapter";
+import type { VaultState } from "./checkpoint";
 
 const PREFIX = "tc-note-part:";
 const INLINE_MIN = 16 * 1024;
@@ -38,6 +38,11 @@ export function listParts(state: VaultState): { id: string; size: number }[] {
     }
   }
   return Array.from(parts, ([id, size]) => ({ id, size })).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+export function partCid(id: string): string | null {
+  checkId(id);
+  return localStorage.getItem(keyFor(id));
 }
 
 export async function readPart(id: string): Promise<Uint8Array | null> {

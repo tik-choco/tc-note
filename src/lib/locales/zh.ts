@@ -105,13 +105,17 @@ export const zh: Record<TranslationKey, Entry> = {
   "folderShare.ariaLabel": "文件夹共享设置",
   "folderShare.copyRoomId": "复制房间 ID",
   "folderShare.disable": "停止共享",
-  "folderShare.generateNew": "使用新房间共享",
+  "folderShare.generateNew": "共享文件夹",
+  "folderShare.joinedFolder": "共享文件夹",
+  "folderShare.waitForRestore": "请等待文件夹备份检查和笔记迁移完成。",
+  "folderShare.shortIds": "知道房间 ID 的人都能查看和编辑。短 ID 很容易被猜到。",
   "folderShare.joinPlaceholder": "输入现有房间 ID",
   "folderShare.joinSubmit": "使用此房间共享",
+  "folderShare.revokedRoom": "此文件夹邀请已撤销。",
   "folderShare.invalidRoomId": "房间 ID 无效",
   "folderShare.disableConfirm": "要停止共享此文件夹吗？",
-  "folderShare.explainShared": "打开此文件夹中的笔记时会自动进入协同编辑（每篇笔记使用各自的房间）",
-  "folderShare.explainIdle": "共享后，打开此文件夹中的笔记时会进入协同编辑",
+  "folderShare.explainShared": "此房间会同步所有笔记，并包含子文件夹。",
+  "folderShare.explainIdle": "共享此文件夹即可邀请其他人访问其中的所有笔记和子文件夹。",
 
   "import.noContent": "未找到可导入的内容",
   "import.unsupportedFormat": "不支持的文件格式（仅可导入 .md 文件）",
@@ -132,7 +136,7 @@ export const zh: Record<TranslationKey, Entry> = {
   "collabButton.displayName": "显示名称",
   "collabButton.cursorColor": "光标颜色",
 
-  "collabButton.explainNote": "仅共享当前打开的笔记",
+  "collabButton.explainNote": "请将此笔记移入文件夹以进行共享。",
 
   "collab.startSharing": "开始共享",
 

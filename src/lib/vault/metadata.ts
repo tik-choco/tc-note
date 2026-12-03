@@ -35,8 +35,14 @@ export function readTombstones(): Tombstones {
 }
 
 export function nextTimestamp(...previous: number[]): number {
+  // Callers pass revisions for the record being edited, never a store-wide clock.
   const last = Math.max(0, ...previous.filter((at) => Number.isSafeInteger(at) && at < Number.MAX_SAFE_INTEGER));
   return Math.max(Date.now(), last + 1);
+}
+
+export function clampIndexTime(value: unknown, ceiling: number): number {
+  if (typeof value !== "number" || Number.isNaN(value)) return 0;
+  return Math.min(Math.max(0, Math.floor(value)), ceiling, Number.MAX_SAFE_INTEGER);
 }
 
 export function validTimestamp(value: unknown, ceiling = Date.now() + MAX_CLOCK_AHEAD_MS): value is number {
@@ -60,7 +66,7 @@ export function initializeMetadata(): number {
   for (const key of ["tc-note:index", "tc-note:folders"]) {
     const raw = localStorage.getItem(key);
     if (raw === null) continue;
-    let records: { id: string; updatedAt?: number }[];
+    let records: { id: string; updatedAt?: number; roomId?: string; shared?: boolean }[];
     try {
       const parsed: unknown = JSON.parse(raw);
       if (!Array.isArray(parsed)) continue;
@@ -71,8 +77,11 @@ export function initializeMetadata(): number {
       if (!record || typeof record !== "object") continue;
       const childTimes = key === "tc-note:index" && Object.hasOwn(history, record.id) && Array.isArray(history[record.id])
         ? history[record.id].map((entry) => entry?.at).filter((at) => validTimestamp(at)) : [];
-      if (first || record.updatedAt === undefined || childTimes.some((at) => at > record.updatedAt!)) {
-        const initial = first || record.updatedAt === undefined;
+      // A folder already carrying the scoped schema has a real LWW revision.
+      // Rebasing it on first opening this device can outrank an offline deletion.
+      const scopedFolder = key === "tc-note:folders" && record.roomId && typeof record.shared === "boolean" && validTimestamp(record.updatedAt);
+      const initial = (first && !scopedFolder) || record.updatedAt === undefined;
+      if (initial || childTimes.some((at) => at > record.updatedAt!)) {
         record.updatedAt = Math.max(initial ? baseline : 0,
           validTimestamp(record.updatedAt, initial ? Date.now() + MAX_CLOCK_AHEAD_MS : Infinity) ? record.updatedAt : 0, ...childTimes);
         changed = true;

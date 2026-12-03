@@ -154,21 +154,17 @@ const dict = {
   "folderShare.ariaLabel": { ja: "フォルダの共有設定", en: "Folder sharing settings" },
   "folderShare.copyRoomId": { ja: "ルームIDをコピー", en: "Copy room ID" },
   "folderShare.disable": { ja: "共有を解除", en: "Stop sharing" },
-  "folderShare.generateNew": { ja: "新しいルームで共有", en: "Share with a new room" },
+  "folderShare.generateNew": { ja: "フォルダを共有", en: "Share folder" },
+  "folderShare.joinedFolder": { ja: "共有フォルダ", en: "Shared folder" },
+  "folderShare.waitForRestore": { ja: "フォルダーのバックアップ確認とノートの移行が完了するまでお待ちください。", en: "Wait for the folder backup check and any note migration to finish." },
+  "folderShare.shortIds": { ja: "ルームIDを知っている人は閲覧・編集できます。短いIDは推測されやすいので注意してください。", en: "Anyone with the room ID can read and edit. Short IDs are easy to guess." },
   "folderShare.joinPlaceholder": { ja: "既存のルームIDを入力", en: "Enter an existing room ID" },
   "folderShare.joinSubmit": { ja: "このルームで共有", en: "Share with this room" },
+  "folderShare.revokedRoom": { ja: "このフォルダーの招待は取り消されています。", en: "This folder invite has been revoked." },
   "folderShare.invalidRoomId": { ja: "ルームIDが正しくありません", en: "The room ID is invalid" },
   "folderShare.disableConfirm": { ja: "このフォルダの共有を解除しますか？", en: "Stop sharing this folder?" },
-  // Spells out the unit of sharing: a folder share covers the notes inside it,
-  // each in its own room, rather than merging them into one shared document.
-  "folderShare.explainShared": {
-    ja: "このフォルダのノートは、開くと自動的に共同編集になります（ノートごとに別のルーム）",
-    en: "Notes in this folder start collaborating when you open them — each in its own room",
-  },
-  "folderShare.explainIdle": {
-    ja: "共有すると、このフォルダのノートは開いたときに共同編集になります",
-    en: "Once shared, notes in this folder collaborate when you open them",
-  },
+  "folderShare.explainShared": { ja: "このルームではフォルダ内の全ノートと子フォルダを同期します。", en: "The room syncs every note and includes child folders." },
+  "folderShare.explainIdle": { ja: "共有すると、このフォルダの全ノートと子フォルダに他の人を招待できます。", en: "Share this folder to invite others to all its notes and child folders." },
 
   "import.noContent": {
     ja: "インポートできる内容が見つかりませんでした",
@@ -205,10 +201,7 @@ const dict = {
 
   // The unit of sharing, stated where the user starts one — sharing follows
   // the note, not the editor, so switching notes leaves the room.
-  "collabButton.explainNote": {
-    ja: "共有されるのは現在開いているノートだけです",
-    en: "Only the note you have open is shared",
-  },
+  "collabButton.explainNote": { ja: "このノートを共有するにはフォルダに移動してください。", en: "Move this note into a folder to share it." },
 
   "collab.startSharing": { ja: "共有を開始", en: "Start sharing" },
 
@@ -743,6 +736,18 @@ export const translationKeys = Object.keys(dict) as TranslationKey[];
 // the `satisfies` above enforces it — so English is a guaranteed fallback.
 const overrides: Partial<Record<Language, Partial<Record<TranslationKey, Entry>>>> = {
   zh,
+  "zh-CN": zh,
+  "zh-TW": { ...zh,
+    "folderShare.disableConfirm": "要停止分享這個資料夾嗎？",
+    "folderShare.generateNew": "分享資料夾",
+    "folderShare.explainShared": "這個房間會同步所有筆記，也包含子資料夾。",
+    "folderShare.explainIdle": "分享這個資料夾，即可邀請他人存取其中所有筆記與子資料夾。",
+    "collabButton.explainNote": "請將這則筆記移入資料夾以進行分享。",
+    "folderShare.joinedFolder": "共用資料夾",
+    "folderShare.revokedRoom": "此資料夾邀請已撤銷。",
+    "folderShare.waitForRestore": "請等候資料夾備份檢查與筆記移轉完成。",
+    "folderShare.shortIds": "知道房間 ID 的人都能檢視及編輯。短 ID 很容易被猜到。",
+  },
   es,
   fr,
   de,

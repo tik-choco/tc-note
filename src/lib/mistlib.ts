@@ -11,7 +11,14 @@ import { ensureMistNode } from "./mistNode";
 import { clearHistory, listVersions, recordVersion } from "./noteHistory";
 import { notifyNoteChange } from "./noteChanges";
 import { initializeMetadata, nextTimestamp, readTombstones, TOMBSTONES_KEY, validTimestamp, type Tombstones } from "./vault/metadata";
+import { recordDepartures } from "./folderDepartures";
 import { writeStores } from "./vault/storage";
+import { DELETIONS_KEY, deletedScopes, folderRestorePending, MIGRATIONS_KEY, migratingFolders, RETIRED_KEY, retiredFolders } from "./vault/folderLifecycle";
+import { retainedNotes, TRANSFERS_KEY } from "./vault/transfers";
+import { latestNoteEdits, unfileDeletedFolderNote } from "./vault/folderDeletion";
+import { folderAliases, remapFolderJournals } from "./folderIdentity";
+import { mergeRecords } from "./vault/merge";
+import { indexFolder, pendingRotations, PENDING_ROTATIONS_KEY, readScopeConfigs, roomRevoked } from "./vault/indexMetadata";
 
 const INDEX_KEY = "tc-note:index";
 const FOLDERS_KEY = "tc-note:folders";
@@ -26,6 +33,10 @@ export interface NoteMeta {
   preview: string;
   /** null = unfiled (no folder) */
   folderId: string | null;
+  /** Revision of the move to this folder or to Unfiled. Body edits preserve it. */
+  membershipAt?: number;
+  /** The previous folder when a deletion automatically moved this note to Unfiled. */
+  unfiledByFolderDeletion?: string;
 }
 
 export interface Folder {
@@ -33,12 +44,16 @@ export interface Folder {
   name: string;
   /** null = top-level folder */
   parentId: string | null;
-  /**
-   * Base id for the collab rooms every note in this folder joins (each note
-   * derives its own room from it — see deriveNoteRoomId); unset/null = not
-   * shared.
-   */
+  /** Realtime room and vault scope. Older backups may omit it. */
   roomId?: string | null;
+  shared?: boolean;
+  /** Temporary local identity until an invite receives its first root record. */
+  awaitingRoot?: boolean;
+  /** Local provenance only. Invited and discovered folders adopt the creator's vault config. */
+  authorVaultDefault?: boolean;
+  createdAt?: number;
+  /** Latest filed-note revision observed in a compact index. */
+  indexContentAt?: number;
   updatedAt?: number;
 }
 
@@ -64,7 +79,7 @@ export function noteShareState(
   if (connectedNoteId === note.id) return "live";
   if (manuallySharedNoteIds.has(note.id)) return "manual";
   const folder = note.folderId ? folders.find((f) => f.id === note.folderId) : undefined;
-  if (folder?.roomId) return "folder";
+  if (folder?.shared) return "folder";
   return "local";
 }
 
@@ -80,15 +95,15 @@ function loadIndex(): NoteMeta[] {
   }
 }
 
-function commitLocalChange(key: string, value: unknown, tombstones: Tombstones, tombstonesChanged: boolean, changed: boolean) {
+function commitLocalChange(key: string, value: unknown, tombstones: Tombstones, tombstonesChanged: boolean, changed: boolean, departures: Record<string, string> = {}) {
   // Remove records before adding tombstones, then roll back both if either write fails.
   writeStores({ [key]: JSON.stringify(value),
-    ...(tombstonesChanged ? { [TOMBSTONES_KEY]: JSON.stringify(tombstones) } : {}) }, true);
+    ...(tombstonesChanged ? { [TOMBSTONES_KEY]: JSON.stringify(tombstones) } : {}), ...departures }, true);
   if (changed) notifyNoteChange("local");
 }
 
-function prepareIndex(index: NoteMeta[], tombstones: Tombstones) {
-  const previous = new Map(loadIndex().map((note) => [note.id, note]));
+function prepareIndex(index: NoteMeta[], tombstones: Tombstones, before = loadIndex()) {
+  const previous = new Map(before.map((note) => [note.id, note]));
   let changed = false;
   let tombstonesChanged = false;
   for (const note of index) {
@@ -97,6 +112,10 @@ function prepareIndex(index: NoteMeta[], tombstones: Tombstones) {
     if (!old || old.title !== note.title || old.cid !== note.cid ||
         old.folderId !== note.folderId || old.favorite !== note.favorite) {
       note.updatedAt = nextTimestamp(old?.updatedAt ?? 0, tombstones.notes[note.id] ?? 0);
+      if ((old || note.folderId) && note.folderId !== old?.folderId) note.membershipAt = note.updatedAt;
+      else if (old?.membershipAt !== undefined) note.membershipAt = old.membershipAt;
+      else delete note.membershipAt;
+      delete note.unfiledByFolderDeletion;
       changed = true;
       if (Object.hasOwn(tombstones.notes, note.id)) {
         delete tombstones.notes[note.id];
@@ -104,6 +123,8 @@ function prepareIndex(index: NoteMeta[], tombstones: Tombstones) {
       }
     } else {
       note.updatedAt = old.updatedAt;
+      if (old.membershipAt !== undefined) note.membershipAt = old.membershipAt;
+      if (old.unfiledByFolderDeletion) note.unfiledByFolderDeletion = old.unfiledByFolderDeletion;
     }
   }
   for (const note of previous.values()) {
@@ -120,27 +141,79 @@ function prepareIndex(index: NoteMeta[], tombstones: Tombstones) {
 function saveIndex(index: NoteMeta[]) {
   initializeMetadata();
   const tombstones = readTombstones();
-  const { changed, tombstonesChanged } = prepareIndex(index, tombstones);
-  commitLocalChange(INDEX_KEY, index, tombstones, tombstonesChanged, changed);
+  const before = loadIndex();
+  const { changed, tombstonesChanged } = prepareIndex(index, tombstones, before);
+  commitLocalChange(INDEX_KEY, index, tombstones, tombstonesChanged, changed,
+    recordDepartures(before, index, [], [], tombstones));
 }
 
-function loadFolders(): Folder[] {
+function readFolders(): Folder[] {
   try {
     const raw = localStorage.getItem(FOLDERS_KEY);
-    return raw ? (JSON.parse(raw) as Folder[]) : [];
+    return raw ? JSON.parse(raw) as Folder[] : [];
   } catch {
     return [];
   }
 }
 
+export function migrateFolderRooms(): Folder[] {
+  const folders = readFolders();
+  const reserved = new Set(folders.map(folder => folder.roomId));
+  if (reserved.size === folders.length && folders.every(f => f.roomId && f.shared !== undefined)) return folders;
+  const scopedRooms = new Set(folders.filter(f => f.shared !== undefined).map(f => f.roomId));
+  const seenLegacy = new Set(scopedRooms);
+  const migrating = migratingFolders();
+  let changed = false;
+  // Local storage order breaks ties, including old records without a timestamp.
+  for (const f of [...folders].sort((a, b) => (a.updatedAt ?? 0) - (b.updatedAt ?? 0))) {
+    if (!f.roomId || f.shared === undefined) {
+      f.shared ??= !!f.roomId;
+      // Before scoped sync, the same base room was valid on otherwise
+      // independent folders because each note used a derived room.
+      if (!f.roomId || seenLegacy.has(f.roomId)) {
+        do { f.roomId = crypto.randomUUID(); } while (reserved.has(f.roomId));
+        reserved.add(f.roomId);
+      }
+      f.authorVaultDefault = true;
+      migrating.add(f.id);
+      changed = true;
+    }
+    seenLegacy.add(f.roomId);
+  }
+  const collapsed = collapseFolders(folders, migrating);
+  if (!collapsed && !changed) return folders;
+  const merged = collapsed?.folders ?? folders;
+  writeStores({ [MIGRATIONS_KEY]: JSON.stringify([...migrating]), ...collapsed?.updates, [FOLDERS_KEY]: JSON.stringify(merged) });
+  return merged;
+}
+
+function collapseFolders(folders: Folder[], migrating = migratingFolders()) {
+  const { aliases, canonical } = folderAliases(folders);
+  if (!aliases.size) return;
+  const mapId = (id: string | null) => id === null ? null : aliases.get(id) ?? id;
+  const normalized = folders.map(f => {
+    const id = mapId(f.id)!;
+    const parent = mapId(f.parentId);
+    return { ...f, id, parentId: parent === id ? null : parent, createdAt: canonical.get(f.roomId!)?.createdAt,
+      updatedAt: f.updatedAt ?? 0 };
+  });
+  const notes = loadIndex().map(note => ({ ...note, folderId: mapId(note.folderId),
+    ...(note.unfiledByFolderDeletion && { unfiledByFolderDeletion: mapId(note.unfiledByFolderDeletion)! }) }));
+  const updates = { ...remapFolderJournals(aliases, folders.map(folder => folder.id)), [INDEX_KEY]: JSON.stringify(notes),
+    [MIGRATIONS_KEY]: JSON.stringify([...new Set([...migrating].map(id => mapId(id)!))]),
+  };
+  return { folders: mergeRecords(normalized, [], {}, {}).records, updates };
+}
+
 function prepareFolders(folders: Folder[], tombstones: Tombstones) {
-  const previous = new Map(loadFolders().map((folder) => [folder.id, folder]));
+  const previous = new Map(readFolders().map((folder) => [folder.id, folder]));
   let changed = false;
   let tombstonesChanged = false;
   for (const folder of folders) {
     const old = previous.get(folder.id);
     previous.delete(folder.id);
-    if (!old || old.name !== folder.name || old.parentId !== folder.parentId) {
+    if (!old || old.name !== folder.name || old.parentId !== folder.parentId ||
+        old.roomId !== folder.roomId || old.shared !== folder.shared) {
       folder.updatedAt = nextTimestamp(old?.updatedAt ?? 0, tombstones.folders[folder.id] ?? 0);
       changed = true;
       if (Object.hasOwn(tombstones.folders, folder.id)) {
@@ -159,11 +232,31 @@ function prepareFolders(folders: Folder[], tombstones: Tombstones) {
   return { changed, tombstonesChanged };
 }
 
-function saveFolders(folders: Folder[]) {
-  initializeMetadata();
+function saveFolders(folders: Folder[], rotated?: Folder, collapse = false) {
+  const baseline = initializeMetadata();
   const tombstones = readTombstones();
   const { changed, tombstonesChanged } = prepareFolders(folders, tombstones);
-  commitLocalChange(FOLDERS_KEY, folders, tombstones, tombstonesChanged, changed);
+  const replacement = rotated && folders.find(folder => folder.id === rotated.id);
+  let rotation;
+  const transferred: Record<string, string> = {};
+  if (replacement?.roomId && rotated?.roomId) {
+    const notes = loadIndex().filter(n => n.folderId === rotated.id);
+    const previous = indexFolder(rotated, baseline, latestNoteEdits(notes).get(rotated.id) ?? 0, readScopeConfigs().get(rotated.roomId));
+    const retained = retainedNotes();
+    if (retained.some(item => item.source === rotated.roomId)) {
+      transferred[TRANSFERS_KEY] = JSON.stringify(retained.map(item =>
+        item.source === rotated.roomId ? { ...item, source: replacement.roomId } : item));
+    }
+    rotation = { oldRoomId: rotated.roomId, newRoomId: replacement.roomId, at: replacement.updatedAt!, previous };
+  }
+  const collapsed = collapse ? collapseFolders(folders) : undefined;
+  const stored = collapsed?.folders ?? folders;
+  commitLocalChange(FOLDERS_KEY, stored, tombstones, tombstonesChanged, changed, {
+    ...recordDepartures([], [], readFolders(), folders, tombstones),
+    ...collapsed?.updates, ...transferred,
+    ...(rotation && { [PENDING_ROTATIONS_KEY]: JSON.stringify([...pendingRotations(), rotation]) }),
+  });
+  return stored;
 }
 
 // Strips common Markdown syntax down to plain text, collapses whitespace, and
@@ -249,10 +342,12 @@ export async function loadNote(id: string): Promise<string> {
 
 export function deleteNote(id: string) {
   // Deletion must free space before writing metadata, even before migration.
-  const index = loadIndex().filter((n) => n.id !== id);
+  const before = loadIndex();
+  const index = before.filter((n) => n.id !== id);
   const tombstones = readTombstones();
-  const { changed, tombstonesChanged } = prepareIndex(index, tombstones);
-  commitLocalChange(INDEX_KEY, index, tombstones, tombstonesChanged, changed);
+  const { changed, tombstonesChanged } = prepareIndex(index, tombstones, before);
+  commitLocalChange(INDEX_KEY, index, tombstones, tombstonesChanged, changed,
+    recordDepartures(before, index, [], [], tombstones));
   try {
     clearHistory(id);
   } catch (err) {
@@ -298,49 +393,96 @@ export function setNoteFolder(id: string, folderId: string | null): NoteMeta[] {
 }
 
 export function listFolders(): Folder[] {
-  return loadFolders().sort((a, b) => a.name.localeCompare(b.name, "ja"));
+  return readFolders().sort((a, b) => a.name.localeCompare(b.name, "ja"));
 }
 
 export function createFolder(name: string, parentId: string | null = null): Folder {
-  const folders = loadFolders();
-  const folder: Folder = { id: crypto.randomUUID(), name, parentId };
+  const folders = readFolders();
+  const folder: Folder = { id: crypto.randomUUID(), name, parentId, roomId: crypto.randomUUID(), shared: false,
+    authorVaultDefault: true, createdAt: Date.now() };
   folders.push(folder);
   saveFolders(folders);
   return folder;
 }
 
+export function joinFolder(roomId: string, name: string): Folder {
+  if (roomRevoked(roomId)) throw new Error("Folder invite revoked");
+  initializeMetadata();
+  const folders = migrateFolderRooms();
+  const existing = folders.find(f => f.roomId === roomId);
+  if (existing) {
+    if (!existing.shared) return setFolderRoom(existing.id, roomId).find(f => f.id === existing.id)!;
+    return existing;
+  }
+  // A freshly accepted invite has no authoritative name or revision yet.
+  const folder = { id: crypto.randomUUID(), name, parentId: null, roomId, shared: true, createdAt: Date.now(), updatedAt: 0,
+    awaitingRoot: true };
+  writeStores({ [FOLDERS_KEY]: JSON.stringify([...folders, folder]) });
+  notifyNoteChange("local");
+  return folder;
+}
+
 export function renameFolder(id: string, name: string): Folder[] {
-  const folders = loadFolders();
+  const folders = readFolders();
   const folder = folders.find((f) => f.id === id);
   if (folder) folder.name = name;
   saveFolders(folders);
   return folders;
 }
 
-// Assigns (or clears, with roomId = null) the collab room every note in this
-// folder auto-joins. See useCollab's folder-driven auto-join effect.
+// Passing null revokes the invite by rotating the folder to a fresh scope.
 export function setFolderRoom(id: string, roomId: string | null): Folder[] {
-  const folders = loadFolders();
+  const folders = roomId === null ? migrateFolderRooms() : readFolders();
   const folder = folders.find((f) => f.id === id);
-  if (folder) folder.roomId = roomId;
-  saveFolders(folders);
-  return folders;
+  if (roomId && roomRevoked(roomId)) return folders;
+  if (roomId === null && folderRestorePending(folder?.roomId)) return folders;
+  const rotated = roomId === null && folder?.roomId ? { ...folder } : undefined;
+  if (folder) {
+    const linked = !!roomId && folders.some(other => other.id !== id && other.roomId === roomId);
+    if (roomId && roomId !== folder.roomId) {
+      if (!linked) folder.awaitingRoot = true;
+      else delete folder.awaitingRoot;
+      delete folder.authorVaultDefault;
+    } else if (!roomId) {
+      // Detach before publishing the rotation. The parent sends a removal
+      // watermark and can never include the replacement room in a child record.
+      folder.parentId = null;
+      folder.authorVaultDefault = true;
+      delete folder.awaitingRoot;
+    }
+    folder.roomId = roomId ?? crypto.randomUUID();
+    folder.shared = roomId !== null;
+  }
+  return saveFolders(folders, rotated, !!roomId);
 }
 
 // Deleting a folder does not delete its notes or subfolders — they're
 // reparented to the root so nothing is silently lost.
 export function deleteFolder(id: string): { folders: Folder[]; notes: NoteMeta[] } {
   initializeMetadata();
-  const folders = loadFolders()
+  const beforeFolders = migrateFolderRooms();
+  const beforeNotes = loadIndex();
+  const removed = beforeFolders.find(folder => folder.id === id);
+  if (folderRestorePending(removed?.roomId)) return { folders: beforeFolders, notes: beforeNotes };
+  const folders = beforeFolders
     .filter((f) => f.id !== id)
     .map((f) => (f.parentId === id ? { ...f, parentId: null } : f));
-  const index = loadIndex().map((n) => (n.folderId === id ? { ...n, folderId: null } : n));
   const tombstones = readTombstones();
   const folderChange = prepareFolders(folders, tombstones);
-  const noteChange = prepareIndex(index, tombstones);
+  if (removed) {
+    const contentAt = latestNoteEdits(beforeNotes).get(id) ?? 0;
+    tombstones.folders[id] = Math.max(tombstones.folders[id], nextTimestamp(contentAt, removed.indexContentAt ?? 0));
+  }
+  const index = beforeNotes.map(n => n.folderId === id ? unfileDeletedFolderNote(n, tombstones.folders[id]) : n);
+  const retired = deletedScopes().filter(scope => scope.roomId !== removed?.roomId);
+  const archived = retiredFolders();
+  if (removed?.roomId) retired.push({ id, roomId: removed.roomId, at: tombstones.folders[id] });
+  if (removed?.roomId) archived.set(removed.roomId, { folder: removed, at: tombstones.folders[id] });
   writeStores({ [FOLDERS_KEY]: JSON.stringify(folders), [INDEX_KEY]: JSON.stringify(index),
-    [TOMBSTONES_KEY]: JSON.stringify(tombstones) }, true);
-  if (folderChange.changed || noteChange.changed) notifyNoteChange("local");
+    ...(removed?.roomId ? { [DELETIONS_KEY]: JSON.stringify(retired), [RETIRED_KEY]: JSON.stringify([...archived]) } : {}),
+    [TOMBSTONES_KEY]: JSON.stringify(tombstones),
+    ...recordDepartures(beforeNotes, index, beforeFolders, folders, tombstones) }, true);
+  if (folderChange.changed) notifyNoteChange("local");
 
   return { folders, notes: index };
 }
@@ -349,7 +491,7 @@ export function deleteFolder(id: string): { folders: Folder[]; notes: NoteMeta[]
 // re-assignment back into it is the caller's responsibility, since this
 // module only tracks folders/notes independently.
 export function restoreFolder(folder: Folder) {
-  const folders = loadFolders();
+  const folders = readFolders();
   if (folders.some((f) => f.id === folder.id)) return;
   folders.push(folder);
   saveFolders(folders);

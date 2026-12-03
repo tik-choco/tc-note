@@ -107,14 +107,17 @@ export const es: Record<TranslationKey, Entry> = {
   "folderShare.ariaLabel": "Ajustes de uso compartido de la carpeta",
   "folderShare.copyRoomId": "Copiar ID de sala",
   "folderShare.disable": "Dejar de compartir",
-  "folderShare.generateNew": "Compartir con una sala nueva",
+  "folderShare.generateNew": "Compartir carpeta",
+  "folderShare.joinedFolder": "Carpeta compartida",
+  "folderShare.waitForRestore": "Espera a que se compruebe la copia de la carpeta y termine la migración.",
+  "folderShare.shortIds": "Quien conozca el ID de la sala podrá leer y editar. Los ID cortos son fáciles de adivinar.",
   "folderShare.joinPlaceholder": "Introduce el ID de una sala existente",
   "folderShare.joinSubmit": "Compartir con esta sala",
+  "folderShare.revokedRoom": "Esta invitación a la carpeta se ha revocado.",
   "folderShare.invalidRoomId": "El ID de sala no es válido",
   "folderShare.disableConfirm": "¿Dejar de compartir esta carpeta?",
-  "folderShare.explainShared":
-    "Las notas de esta carpeta pasan a edición conjunta al abrirlas, cada una en su propia sala",
-  "folderShare.explainIdle": "Al compartirla, las notas de esta carpeta pasan a edición conjunta al abrirlas",
+  "folderShare.explainShared": "La sala sincroniza todas las notas e incluye las subcarpetas.",
+  "folderShare.explainIdle": "Comparte esta carpeta para invitar a otras personas a todas sus notas y subcarpetas.",
 
   "import.noContent": "No se encontró contenido que se pueda importar",
   "import.unsupportedFormat": "Formato de archivo no compatible (solo se pueden importar archivos .md)",
@@ -136,7 +139,7 @@ export const es: Record<TranslationKey, Entry> = {
   "collabButton.displayName": "Nombre visible",
   "collabButton.cursorColor": "Color del cursor",
 
-  "collabButton.explainNote": "Solo se comparte la nota que tienes abierta",
+  "collabButton.explainNote": "Mueve esta nota a una carpeta para compartirla.",
 
   "collab.startSharing": "Empezar a compartir",
 

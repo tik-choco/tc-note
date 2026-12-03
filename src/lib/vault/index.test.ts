@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   options: null as null | { adapter: unknown; transport: () => unknown },
   transportOptions: null as TransportOptions | null,
   adapter: {},
-  controller: {},
+  controller: { getView: () => ({ lastSeq: 0 }) },
   currentNodeId: vi.fn(() => "shared-node"),
   createSharedMistNode: vi.fn(() => ({})),
   ensureMistNode: vi.fn(async () => ({})),

@@ -105,13 +105,17 @@ export const ko: Record<TranslationKey, Entry> = {
   "folderShare.ariaLabel": "폴더 공유 설정",
   "folderShare.copyRoomId": "방 ID 복사",
   "folderShare.disable": "공유 중지",
-  "folderShare.generateNew": "새 방으로 공유",
+  "folderShare.generateNew": "폴더 공유",
+  "folderShare.joinedFolder": "공유 폴더",
+  "folderShare.waitForRestore": "폴더 백업 확인과 노트 이전이 끝날 때까지 기다려 주세요.",
+  "folderShare.shortIds": "방 ID를 아는 사람은 누구나 읽고 편집할 수 있습니다. 짧은 ID는 쉽게 추측할 수 있습니다.",
   "folderShare.joinPlaceholder": "기존 방 ID 입력",
   "folderShare.joinSubmit": "이 방으로 공유",
+  "folderShare.revokedRoom": "이 폴더 초대는 취소되었습니다.",
   "folderShare.invalidRoomId": "방 ID가 올바르지 않습니다",
   "folderShare.disableConfirm": "이 폴더의 공유를 중지하시겠습니까?",
-  "folderShare.explainShared": "이 폴더의 노트는 열면 자동으로 공동 편집이 됩니다(노트마다 별도의 룸)",
-  "folderShare.explainIdle": "공유하면 이 폴더의 노트를 열 때 공동 편집이 됩니다",
+  "folderShare.explainShared": "이 방은 폴더 안의 모든 노트와 하위 폴더를 동기화합니다.",
+  "folderShare.explainIdle": "이 폴더를 공유하면 모든 노트와 하위 폴더에 다른 사람을 초대할 수 있습니다.",
 
   "import.noContent": "가져올 수 있는 콘텐츠를 찾을 수 없습니다",
   "import.unsupportedFormat": "지원하지 않는 파일 형식입니다 (.md 파일만 가져올 수 있습니다)",
@@ -132,7 +136,7 @@ export const ko: Record<TranslationKey, Entry> = {
   "collabButton.displayName": "표시 이름",
   "collabButton.cursorColor": "커서 색상",
 
-  "collabButton.explainNote": "지금 열려 있는 노트만 공유됩니다",
+  "collabButton.explainNote": "이 노트를 공유하려면 폴더로 이동하세요.",
 
   "collab.startSharing": "공유 시작",
 

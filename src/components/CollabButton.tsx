@@ -1,20 +1,14 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { CollabStatus, CollabUser, PeerInfo } from "../lib/collab";
 import type { RoomSource } from "../hooks/useCollab";
-import { withNoteParam } from "../hooks/useNoteUrlSync";
+import { inviteUrl } from "../lib/folderInvite";
+import { useFolderVault } from "../hooks/useFolderVault";
 import { useT } from "../hooks/useAppSettings";
 import { usePopoverDismiss } from "../hooks/usePopoverDismiss";
+import { StopSharingButton } from "./FolderActions";
 import { Icon } from "./Icon";
 
-// Carries both `room=` and `note=` so the joiner can open/create the exact
-// note being shared before the room's `meta` noteId even syncs in (see
-// useCollab's adoption path, which handles the case where they arrive some
-// other way — pasted room id, no note param, etc).
-export function inviteUrl(roomId: string, noteId: string | null): string {
-  const url = new URL(withNoteParam(noteId));
-  url.searchParams.set("room", roomId);
-  return url.toString();
-}
+export { inviteUrl } from "../lib/folderInvite";
 
 // Share/collaborate control: click opens a popover with an explicit "start
 // sharing" button (or, once in a room, the copyable invite link), connection
@@ -37,6 +31,8 @@ export function CollabButton(props: {
     props;
   const t = useT();
   const [open, setOpen] = useState(false);
+  const { vault, waitingForRestore } = useFolderVault(roomId, open);
+  const link = roomId && open ? inviteUrl(roomId, activeNoteId, vault?.getView().config) : "";
   const [copied, setCopied] = useState(false);
   const [joinInput, setJoinInput] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -61,7 +57,7 @@ export function CollabButton(props: {
   async function handleCopy() {
     if (!roomId) return;
     try {
-      await navigator.clipboard.writeText(inviteUrl(roomId, activeNoteId));
+      await navigator.clipboard.writeText(link);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -133,7 +129,7 @@ export function CollabButton(props: {
                 <input
                   class="collab-invite-input"
                   readOnly
-                  value={inviteUrl(roomId, activeNoteId)}
+                  value={link}
                   onClick={(e) => (e.target as HTMLInputElement).select()}
                 />
                 <button
@@ -155,24 +151,16 @@ export function CollabButton(props: {
                   </li>
                 ))}
               </ul>
-              <button
-                type="button"
-                class="collab-leave"
-                onClick={() => {
-                  if (window.confirm(t("collabButton.leaveConfirm"))) onLeave();
-                }}
-              >
-                {t("collabButton.leaveButton")}
-              </button>
+              <StopSharingButton waitingForRestore={waitingForRestore} onStop={onLeave} />
             </>
           )}
 
           {!roomId && (
             <>
-              <p class="collab-hint">{t("collabButton.explainNote")}</p>
-              <button type="button" class="collab-start" onClick={onShare}>
+              <p class="collab-hint">{t(roomSource ? "folderShare.explainIdle" : "collabButton.explainNote")}</p>
+              {roomSource && <button type="button" class="collab-start" onClick={onShare}>
                 {t("collab.startSharing")}
-              </button>
+              </button>}
             </>
           )}
           {!roomId && (
@@ -197,6 +185,7 @@ export function CollabButton(props: {
               </button>
             </form>
           )}
+          {!roomId && <p class="collab-hint">{t("folderShare.shortIds")}</p>}
           {joinError && <div class="collab-error">{joinError}</div>}
 
           <div class="collab-settings">

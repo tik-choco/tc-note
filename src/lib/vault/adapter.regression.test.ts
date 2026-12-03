@@ -1,3 +1,4 @@
+import { acknowledgeFolder } from "./__tests__/checkpointFixture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const blobs = vi.hoisted(() => ({ values: new Map<string, Uint8Array>(), serial: 0, add: vi.fn(), get: vi.fn() }));
@@ -74,7 +75,7 @@ describe('vault persistence regressions', () => {
 
   it('rolls back every store when quota is exceeded during restore', async () => {
     await saveNote('n', 'Title', 'original');
-    createFolder('F'.repeat(2000));
+    await acknowledgeFolder(createFolder('F'.repeat(2000)).roomId!);
     const adapter = createVaultAdapter();
     const before = await adapter.snapshot();
     const rawBefore = Object.fromEntries(['tc-note:index','tc-note:folders','tc-note:history','tc-note:vault-tombstones-v1'].map(k=>[k,storage.getItem(k)]));

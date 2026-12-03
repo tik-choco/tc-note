@@ -1,14 +1,15 @@
+import { acknowledgeFolder } from "./__tests__/checkpointFixture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const blobs = vi.hoisted(() => ({ values: new Map<string, Uint8Array>(), serial: 0, add: vi.fn(), get: vi.fn() }));
 vi.mock("@tik-choco/mistlib-web", () => ({ storage_add: blobs.add, storage_get: blobs.get }));
 vi.mock("../mistNode", () => ({ ensureMistNode: vi.fn(async () => ({})) }));
 
-import { createFolder, deleteFolder, deleteNote, listFolders, listNotes, loadNote, renameFolder, restoreFolder,
+import { createFolder, deleteFolder, deleteNote, joinFolder, listFolders, listNotes, loadNote, renameFolder, restoreFolder,
   restoreNote, saveNote, setFolderRoom, setNoteFavorite, setNoteFolder } from "../mistlib";
 import { listVersions, loadVersion } from "../noteHistory";
 import { notifyNoteChange, subscribeNoteChanges } from "../noteChanges";
-import { createVaultAdapter, type VaultNote, type VaultState } from "./adapter";
+import { createFolderVaultAdapter, createVaultAdapter, type VaultNote, type VaultState } from "./adapter";
 import { BASELINE_KEY, MAX_CLOCK_AHEAD_MS, nextTimestamp, TOMBSTONES_KEY, TOMBSTONE_RETENTION_MS } from "./metadata";
 import { writeStores } from "./storage";
 
@@ -66,9 +67,9 @@ afterEach(() => {
 
 describe("vault adapter", () => {
   it("round-trips notes, embedded files, folders and recoverable history into the real stores", async () => {
-    const adapter = createVaultAdapter();
     const folder = createFolder("Work");
-    setFolderRoom(folder.id, "local-room");
+    const adapter = createFolderVaultAdapter(folder.roomId!);
+    setFolderRoom(folder.id, folder.roomId!);
     await saveNote("n1", "First", "earlier");
     vi.setSystemTime(now + 10);
     await saveNote("n1", "First", "![pic](data:image/png;base64,YWJj)");
@@ -83,12 +84,13 @@ describe("vault adapter", () => {
     for (const key of ["tc-note:index", "tc-note:folders", "tc-note:history", "tc-note:vault-tombstones-v1"]) {
       storage.removeItem(key);
     }
+    joinFolder(folder.roomId!, "Joined folder");
     await adapter.apply(parsed);
     expect(await adapter.snapshot()).toEqual(parsed);
     expect(await loadNote("n1")).toBe("![pic](data:image/png;base64,YWJj)");
     expect(listNotes()[0]).toMatchObject({ title: "First", folderId: folder.id, favorite: true });
     expect(listFolders()[0]).toMatchObject({ id: folder.id, name: "Work" });
-    expect(listFolders()[0].roomId).toBeUndefined();
+    expect(listFolders()[0]).toMatchObject({ roomId: folder.roomId, shared: true });
     const versions = listVersions("n1");
     expect(await Promise.all(versions.map((version) => loadVersion(version.cid)))).toEqual([
       "![pic](data:image/png;base64,YWJj)", "earlier",
@@ -109,13 +111,16 @@ describe("vault adapter", () => {
   it("selects the newer note and folder, including metadata-only changes", async () => {
     const adapter = createVaultAdapter();
     const folder = createFolder("Before");
+    await acknowledgeFolder(folder.roomId!);
     await saveNote("n", "Title", "body");
     const before = await adapter.snapshot();
     setNoteFavorite("n", true);
     setNoteFolder("n", folder.id);
     renameFolder(folder.id, "After");
     const after = await adapter.snapshot();
-    expect(after.notes[0].updatedAt).toBeGreaterThan(before.notes[0].updatedAt);
+    expect(after.notes).toEqual([]);
+    expect((await createFolderVaultAdapter(folder.roomId!).snapshot()).notes[0].updatedAt)
+      .toBeGreaterThan(before.notes[0].updatedAt);
     expect(after.folders[0].updatedAt).toBeGreaterThan(before.folders[0].updatedAt);
     expect(adapter.merge(before, after)).toEqual(after);
     expect(adapter.merge(after, before)).toEqual(after);
@@ -123,9 +128,9 @@ describe("vault adapter", () => {
 
   it("keeps deletions over stale records, allows undo, and prunes old tombstones", async () => {
     const adapter = createVaultAdapter();
-    const folder = createFolder("Folder");
     await saveNote("n", "Title", "body");
-    setNoteFolder("n", folder.id);
+    const folder = createFolder("Folder");
+    await acknowledgeFolder(folder.roomId!);
     const old = await adapter.snapshot();
     const oldMeta = listNotes()[0];
     deleteNote("n");
@@ -159,6 +164,7 @@ describe("vault adapter", () => {
     const adapter = createVaultAdapter();
     const folder = createFolder("Before");
     setFolderRoom(folder.id, "local-room");
+    await acknowledgeFolder("local-room");
     const remote = await adapter.snapshot();
     remote.folders[0].name = "After";
     remote.folders[0].updatedAt++;
@@ -174,13 +180,16 @@ describe("vault adapter", () => {
     await saveNote("n", "Title", "body");
     setNoteFolder("n", "parent");
     const before = await adapter.snapshot();
+    const noteBefore = listNotes()[0];
     expect(before.folders.find((folder) => folder.id === "child")?.updatedAt).toBe(now);
+    for (const folder of listFolders()) await acknowledgeFolder(folder.roomId!);
     deleteFolder("parent");
     const after = await adapter.snapshot();
     expect(after.folders[0]).toMatchObject({ id: "child", parentId: null });
     expect(after.folders[0].updatedAt).toBeGreaterThan(0);
     expect(after.notes[0]).toMatchObject({ folderId: null });
-    expect(after.notes[0].updatedAt).toBeGreaterThan(before.notes[0].updatedAt);
+    expect(before.notes).toEqual([expect.objectContaining({ id: "n", folderId: "parent", markdown: "body" })]);
+    expect(after.notes[0].updatedAt).toBeGreaterThan(noteBefore.updatedAt);
   });
 
   it("rejects malformed, oversized, duplicate, or unexpected data", () => {
@@ -210,18 +219,19 @@ describe("vault adapter", () => {
     await expect(adapter.snapshot()).rejects.toThrow("Missing blob");
   });
 
-  it("does not include secrets, settings, sharing identifiers, or unrelated keys", async () => {
+  it("includes folder sharing identifiers and display settings while excluding credentials", async () => {
     const adapter = createVaultAdapter();
     storage.setItem("tc-vault:settings-v1", JSON.stringify({ code: "private-vault-code" }));
     storage.setItem("tc-note:llm-settings", JSON.stringify({ apiKey: "private-api-key" }));
-    storage.setItem("tc-note:app-settings", JSON.stringify({ theme: "dark" }));
+    storage.setItem("tc-note:app-settings", JSON.stringify({ theme: "dark", language: "en" }));
     const folder = createFolder("Personal");
     setFolderRoom(folder.id, "private-room");
+    await acknowledgeFolder("private-room");
     await saveNote("n", "Title", "body");
-    const snapshot = JSON.stringify(await adapter.snapshot());
-    for (const value of ["private-vault-code", "private-api-key", "private-room", "theme", "apiKey"]) {
-      expect(snapshot).not.toContain(value);
-    }
+    const snapshot = await adapter.snapshot();
+    expect(snapshot.folders[0]).toMatchObject({ roomId: "private-room", shared: true });
+    expect(snapshot.settings).toMatchObject({ theme: "dark", language: "en" });
+    expect(JSON.stringify(snapshot)).not.toMatch(/private-vault-code|private-api-key|apiKey/);
   });
 
   it("signals local edits but not vault restores, including cross-tab restores", async () => {
@@ -288,7 +298,7 @@ describe("vault adapter", () => {
     const remote = structuredClone(before);
     remote.notes[0].markdown = "new";
     remote.notes[0].updatedAt += 10;
-    remote.folders.push({ id: "f", name: "Folder", parentId: null, updatedAt: now });
+    remote.folders.push({ id: "f", name: "Folder", parentId: null, updatedAt: now, roomId: "test-room", shared: false });
     storage.failNextKey = "tc-note:folders";
     await expect(adapter.apply(remote)).rejects.toThrow("quota");
     expect(await adapter.snapshot()).toEqual(before);
@@ -301,7 +311,7 @@ describe("vault adapter", () => {
     const remote = structuredClone(before);
     remote.notes[0].title = "T".repeat(3000);
     remote.notes[0].updatedAt += 10;
-    remote.folders.push({ id: "f", name: "F", parentId: null, updatedAt: now });
+    remote.folders.push({ id: "f", name: "F", parentId: null, updatedAt: now, roomId: "test-room", shared: false });
     const writes: string[] = [];
     const original = storage.setItem.bind(storage);
     storage.setItem = (key, value) => { writes.push(key); original(key, value); };
@@ -333,6 +343,23 @@ describe("vault adapter", () => {
     expect(storage.getItem(BASELINE_KEY)).toBeNull();
     await adapter.snapshot();
     expect(JSON.parse(storage.getItem(BASELINE_KEY)!)).toBe(now);
+  });
+
+  it("restores other index entries when a single folder activity stamp exceeds the clock limit", async () => {
+    const adapter = createVaultAdapter();
+    const work = createFolder("Work");
+    const home = createFolder("Home");
+    await Promise.all([acknowledgeFolder(work.roomId!), acknowledgeFolder(home.roomId!)]);
+    const index = await adapter.snapshot();
+    const bad = index.folders.find(f => f.id === work.id)!;
+    bad.contentAt = Number.MAX_SAFE_INTEGER;
+    const good = index.folders.find(f => f.id === home.id)!;
+    const parsed = adapter.parse(index);
+    expect(parsed.folders.find(f => f.id === work.id)?.contentAt).toBe(now + MAX_CLOCK_AHEAD_MS);
+    expect(parsed.folders.find(f => f.id === home.id)).toEqual(good);
+    storage.clear();
+    await adapter.apply(parsed);
+    expect(listFolders().map(f => f.id).sort()).toEqual([work.id, home.id].sort());
   });
 
   it("rejects unsafe and far future clocks in every remote timestamp field", () => {
