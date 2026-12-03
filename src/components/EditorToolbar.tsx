@@ -61,6 +61,8 @@ export function EditorToolbar(props: {
   const isSaved = status === "saved";
   const isError = status.startsWith("save-error:") || status.startsWith("load-error:");
 
+  const sidebarLabel = t(sidebarOpen ? "editorToolbar.toggleSidebar.hide" : "editorToolbar.toggleSidebar.show");
+
   let displayStatus = "";
   if (status === "saving") displayStatus = t("editorToolbar.status.saving");
   else if (status === "loading") displayStatus = t("editorToolbar.status.loading");
@@ -76,8 +78,8 @@ export function EditorToolbar(props: {
         type="button"
         class="icon-btn"
         onClick={onToggleSidebar}
-        title={sidebarOpen ? t("editorToolbar.toggleSidebar.hide") : t("editorToolbar.toggleSidebar.show")}
-        aria-label={t("editorToolbar.toggleSidebarAriaLabel")}
+        title={sidebarLabel}
+        aria-label={sidebarLabel}
       >
         <Icon name="menu" />
       </button>

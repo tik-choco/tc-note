@@ -88,6 +88,7 @@ export function AiQueueIndicator(props: { onOpenTask?: (task: AiTask) => void })
           const kindKey = KIND_LABEL_KEY[task.kind];
           const kindLabel = kindKey ? t(kindKey) : task.kind;
           const isPending = PENDING_STATUSES.includes(task.status);
+          const actionLabel = t(isPending ? "aiQueue.cancel" : "aiQueue.dismiss");
           const chars = task.status === "running" ? task.progress.chars : undefined;
           return (
             <li
@@ -106,7 +107,8 @@ export function AiQueueIndicator(props: { onOpenTask?: (task: AiTask) => void })
                 <button
                   type="button"
                   class="ai-queue-row-close"
-                  aria-label={isPending ? t("aiQueue.cancel") : t("aiQueue.dismiss")}
+                  aria-label={actionLabel}
+                  title={actionLabel}
                   onClick={(e) => handleActionClick(e, task, isPending)}
                 >
                   <Icon name="close" size={12} />

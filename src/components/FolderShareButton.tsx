@@ -118,7 +118,13 @@ export function FolderShareButton(props: {
                   value={folder.roomId}
                   onClick={(e) => (e.target as HTMLInputElement).select()}
                 />
-                <button type="button" class="icon-btn" onClick={handleCopy} title={t("folderShare.copyRoomId")}>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  onClick={handleCopy}
+                  title={t("folderShare.copyRoomId")}
+                  aria-label={t("folderShare.copyRoomId")}
+                >
                   <Icon name={copied ? "check" : "content-copy"} size={17} />
                 </button>
               </div>
@@ -154,6 +160,7 @@ export function FolderShareButton(props: {
                   class="icon-btn"
                   disabled={!joinInput.trim() || liveStatus === "connecting"}
                   title={t("folderShare.joinSubmit")}
+                  aria-label={t("folderShare.joinSubmit")}
                 >
                   {liveStatus === "connecting" ? <span class="spinner" /> : <Icon name="arrow-forward" size={17} />}
                 </button>

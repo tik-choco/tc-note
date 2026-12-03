@@ -136,7 +136,13 @@ export function CollabButton(props: {
                   value={inviteUrl(roomId, activeNoteId)}
                   onClick={(e) => (e.target as HTMLInputElement).select()}
                 />
-                <button type="button" class="icon-btn" onClick={handleCopy} title={t("collabButton.copyLink")}>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  onClick={handleCopy}
+                  title={t("collabButton.copyLink")}
+                  aria-label={t("collabButton.copyLink")}
+                >
                   <Icon name={copied ? "check" : "content-copy"} size={17} />
                 </button>
               </div>
@@ -185,6 +191,7 @@ export function CollabButton(props: {
                 class="icon-btn"
                 disabled={!joinInput.trim() || joining}
                 title={t("collabButton.joinSubmit")}
+                aria-label={t("collabButton.joinSubmit")}
               >
                 {joining ? <span class="spinner" /> : <Icon name="arrow-forward" size={17} />}
               </button>
