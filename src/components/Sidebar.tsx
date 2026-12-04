@@ -41,6 +41,7 @@ export function Sidebar(props: {
   query: string;
   onQueryChange: (q: string) => void;
   onNewNote: () => void;
+  onToday: () => void;
   onNewNoteInFolder: (folderId: string) => void;
   onImportFile: (file: File) => void;
   hasAnyNotes: boolean;
@@ -90,6 +91,7 @@ export function Sidebar(props: {
     query,
     onQueryChange,
     onNewNote,
+    onToday,
     onNewNoteInFolder,
     onImportFile,
     hasAnyNotes,
@@ -240,6 +242,9 @@ export function Sidebar(props: {
             aria-label={t("sidebar.import")}
           >
             <Icon name="upload" />
+          </button>
+          <button type="button" class="icon-btn sidebar-today-btn" onClick={onToday}>
+            {t("sidebar.today")}
           </button>
         </div>
 

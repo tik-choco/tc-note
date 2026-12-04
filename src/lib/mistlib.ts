@@ -286,6 +286,10 @@ export function listNotes(): NoteMeta[] {
   return loadIndex().sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+export function createNote(id: string, title: string): void {
+  restoreNote({ id, title, cid: null, updatedAt: Date.now(), favorite: false, preview: "", folderId: null });
+}
+
 export async function saveNote(
   id: string,
   title: string,

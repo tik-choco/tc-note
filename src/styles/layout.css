@@ -196,6 +196,12 @@
   border-radius: var(--radius-md);
 }
 
+.sidebar-tools .sidebar-today-btn {
+  width: auto;
+  padding: 0 var(--space-2);
+  font-size: 13px;
+}
+
 .sidebar-scroll {
   flex: 1;
   min-height: 0;

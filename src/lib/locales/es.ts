@@ -145,6 +145,7 @@ export const es: Record<TranslationKey, Entry> = {
   "collab.startSharing": "Empezar a compartir",
 
   "sidebar.newNote": "Nueva nota",
+  "sidebar.today": "Hoy",
   "sidebar.newNoteInFolder": "Añadir una nota a esta carpeta",
   "sidebar.import": "Importar archivo",
   "sidebar.searchPlaceholder": "Buscar títulos",

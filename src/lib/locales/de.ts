@@ -144,6 +144,7 @@ export const de: Record<TranslationKey, Entry> = {
   "collab.startSharing": "Teilen starten",
 
   "sidebar.newNote": "Neue Notiz",
+  "sidebar.today": "Heute",
   "sidebar.newNoteInFolder": "Notiz zu diesem Ordner hinzufügen",
   "sidebar.import": "Datei importieren",
   "sidebar.searchPlaceholder": "Titel suchen",

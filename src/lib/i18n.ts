@@ -207,6 +207,7 @@ const dict = {
   "collab.startSharing": { ja: "共有を開始", en: "Start sharing" },
 
   "sidebar.newNote": { ja: "新規ノート", en: "New note" },
+  "sidebar.today": { ja: "今日", en: "Today" },
   "sidebar.newNoteInFolder": { ja: "このフォルダにノートを追加", en: "Add a note to this folder" },
   "sidebar.import": { ja: "ファイルをインポート", en: "Import file" },
   // Honest about scope: the filter only sees titles + short previews, not

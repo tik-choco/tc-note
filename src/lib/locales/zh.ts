@@ -142,6 +142,7 @@ export const zh: Record<TranslationKey, Entry> = {
   "collab.startSharing": "开始共享",
 
   "sidebar.newNote": "新建笔记",
+  "sidebar.today": "今天",
   "sidebar.newNoteInFolder": "向此文件夹添加笔记",
   "sidebar.import": "导入文件",
   "sidebar.searchPlaceholder": "搜索标题",

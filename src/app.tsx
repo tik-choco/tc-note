@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import {
   createFolder,
+  createNote,
   deleteFolder,
   deleteNote,
   listFolders,
@@ -20,6 +21,7 @@ import {
   type Folder,
   type NoteMeta,
 } from "./lib/mistlib";
+import { currentNodeId } from "./lib/mistNode";
 import { extractOutline } from "./lib/outline";
 import { joinBlocks, splitBlocks } from "./lib/blocks";
 import { collectBibliography } from "./lib/bibtex";
@@ -517,6 +519,21 @@ export function App() {
     if (isNarrowScreen()) setSidebarOpen(false);
   }
 
+  function handleToday() {
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    const date = `${now.getFullYear()}-${month}-${day}`;
+    try {
+      const id = `daily-${currentNodeId()}-${date}`;
+      createNote(id, date);
+      setNotes(listNotes());
+      handleSelectNote(id);
+    } catch (error) {
+      showToast(t("editorToolbar.status.saveError", { detail: String(error) }));
+    }
+  }
+
   // "+" on a folder header: start a note already destined for that folder, and
   // expand the folder so the user sees where it lands once they type.
   function handleNewNoteInFolder(folderId: string) {
@@ -778,6 +795,7 @@ export function App() {
         query={query}
         onQueryChange={setQuery}
         onNewNote={handleNewNote}
+        onToday={handleToday}
         onNewNoteInFolder={handleNewNoteInFolder}
         onImportFile={handleImportFile}
         hasAnyNotes={notes.length > 0}
