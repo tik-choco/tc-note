@@ -14,7 +14,9 @@
   /* Text hierarchy: --text-h strong, --text body, --text-subtle faint. */
   --text: #5b616e;
   --text-h: #1a1d23;
-  --text-subtle: #8a909c;
+  /* Muted text still meets WCAG AA (>=4.5:1) on every surface token,
+     including the hover/pressed fills (see colorContrast.test.ts). */
+  --text-subtle: #646a76;
 
   /* Surfaces & structure */
   --bg: #ffffff;
@@ -28,23 +30,24 @@
   /* Neutral hover surface for interactive rows/blocks — a cool, calm lift. */
   --surface-hover: #eef1f6;
 
-  /* Brand accent (teal) */
-  --accent: #0d9488;
-  --accent-hover: #0b8177;
-  --accent-active: #0a726a;
+  /* Brand accent (teal). Deep enough that white button labels and teal
+     text both reach 4.5:1. */
+  --accent: #0f766e;
+  --accent-hover: #0d6b64;
+  --accent-active: #0b5f59;
   --accent-bg: rgba(13, 148, 136, 0.1);
   --accent-bg-strong: rgba(13, 148, 136, 0.16);
   --accent-border: rgba(13, 148, 136, 0.35);
   --on-accent: #ffffff;
 
-  --success: #0d9488;
+  --success: #0f766e;
   --success-bg: rgba(13, 148, 136, 0.1);
-  --danger: #dc2626;
+  --danger: #b91c1c;
   --danger-bg: rgba(220, 38, 38, 0.08);
 
-  /* Placeholder text keeps >=4.5:1 contrast against --bg in both themes —
-     no opacity tricks, which drop it below AA. */
-  --text-placeholder: #6b7280;
+  /* Placeholder text keeps >=4.5:1 contrast against every surface in both
+     themes — no opacity tricks, which drop it below AA. */
+  --text-placeholder: #646a76;
   --overlay: rgba(16, 24, 40, 0.45);
   --ring: rgba(13, 148, 136, 0.5);
 
@@ -128,7 +131,7 @@
 
   --text: #a2a8b3;
   --text-h: #e8eaed;
-  --text-subtle: #757b86;
+  --text-subtle: #8a909c;
 
   --bg: #14161b;
   --bg-alt: #0e1015;
@@ -169,7 +172,7 @@
 
     --text: #a2a8b3;
     --text-h: #e8eaed;
-    --text-subtle: #757b86;
+    --text-subtle: #8a909c;
 
     --bg: #14161b;
     --bg-alt: #0e1015;
