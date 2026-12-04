@@ -111,7 +111,7 @@ describe("isOnboardingDone / markOnboardingDone", () => {
 });
 
 describe("completeOnboarding", () => {
-  it("marks onboarding done before Get started creates the first note, exactly once", () => {
+  it("marks onboarding done before the first-note button creates the first note, exactly once", () => {
     const createNote = vi.fn(() => {
       // The done flag must already be persisted when the note is created.
       expect(isOnboardingDone()).toBe(true);
@@ -122,7 +122,7 @@ describe("completeOnboarding", () => {
       onCreateFirstNote: () => completeOnboarding(createNote),
     });
     const start = nodes(overlay).find((node) =>
-      node.type === "button" && node.props.children[0] === "onboarding.start",
+      node.type === "button" && node.props.children[0] === "sidebar.emptyState.create",
     );
     expect(start).toBeDefined();
     start!.props.onClick();

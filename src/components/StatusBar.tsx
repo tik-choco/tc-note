@@ -16,10 +16,14 @@ export function StatusBar(props: {
   const { language } = useAppSettings();
   return (
     <div class="status-bar">
-      <span title={activeMeta ? formatTime(activeMeta.updatedAt, language) : undefined}>
-        {activeMeta ? t("statusBar.updated", { time: formatRelativeTime(activeMeta.updatedAt, language) }) : t(props.isFirstNote ? "noteList.empty" : "statusBar.unsaved")}
-      </span>
-      <span>{t("statusBar.markdownChars", { count: markdownChars })}</span>
+      {!props.isFirstNote && (
+        <>
+          <span title={activeMeta ? formatTime(activeMeta.updatedAt, language) : undefined}>
+            {activeMeta ? t("statusBar.updated", { time: formatRelativeTime(activeMeta.updatedAt, language) }) : t("statusBar.unsaved")}
+          </span>
+          <span>{t("statusBar.markdownChars", { count: markdownChars })}</span>
+        </>
+      )}
       {collabPeers.length > 0 && (
         <span class="status-bar-peers" title={collabPeers.map((p) => p.name).join(", ")}>
           {collabPeers.map((p) => (

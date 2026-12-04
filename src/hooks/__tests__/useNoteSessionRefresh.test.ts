@@ -131,12 +131,12 @@ it("saves the first block as a new note and shows its updated status", async () 
   function displayedStatus() {
     const session = renderSession();
     const activeMeta = storedNotes.find((note) => note.id === session.activeId);
-    return StatusBar({ activeMeta, isFirstNote: storedNotes.length === 0, markdownChars: session.content.length }).props.children[0].props.children;
+    return StatusBar({ activeMeta, isFirstNote: storedNotes.length === 0, markdownChars: session.content.length }).props.children[0];
   }
 
-  expect(displayedStatus()).toBe("No notes");
+  expect(displayedStatus()).toBe(false);
   const blank = renderBlock();
-  expect(blank.props.children).toBe("Start typing to create your first note");
+  expect(blank.props.children).toBe("\u00a0");
   await vi.advanceTimersByTimeAsync(800);
   expect(persistence.saveNote).not.toHaveBeenCalled();
 
@@ -148,7 +148,7 @@ it("saves the first block as a new note and shows its updated status", async () 
   expect(persistence.saveNote).toHaveBeenCalledExactlyOnceWith(edited.activeId, "My first note", "My first note");
   expect(storedNotes).toHaveLength(1);
   expect(renderSession().status).toBe("saved");
-  expect(displayedStatus()).toMatch(/^Updated/);
+  expect(displayedStatus().props.children[0].props.children).toMatch(/^Updated/);
 });
 
 describe("note session refresh", () => {

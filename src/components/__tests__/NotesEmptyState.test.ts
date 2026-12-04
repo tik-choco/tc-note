@@ -1,8 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ComponentChildren, VNode } from "preact";
 import { NotesEmptyState, NEW_NOTE_SHORTCUT } from "../NotesEmptyState";
 import { translate, type TranslationKey } from "../../lib/i18n";
+import { NoteWorkspace } from "../NoteWorkspace";
+import { BacklinksPanel } from "../BacklinksPanel";
+import { OutlinePanel } from "../OutlinePanel";
+import { StatusBar } from "../StatusBar";
 import type { Language } from "../../lib/appSettings";
+
+vi.mock("../../lib/mistlib", () => ({}));
+vi.mock("../../hooks/useAppSettings", () => ({
+  useT: () => (key: TranslationKey, params?: Record<string, string | number>) => translate("en", key, params),
+  useAppSettings: () => ({ language: "en" }),
+}));
 
 // No jsdom in this project's test setup, so the component is called as a
 // plain function and its returned virtual tree is inspected directly.
@@ -67,4 +77,38 @@ describe("NotesEmptyState", () => {
     expect(textOf(render("ja", [], () => {}))).toContain("Alt+N でも新規ノートを作成できます");
     expect(textOf(render("zh", [], () => {}))).toContain("也可以按 Alt+N 新建笔记");
   });
+});
+
+it("shows one first-note action and hides note details in an empty workspace", () => {
+  const workspace = NoteWorkspace({
+    children: null,
+    notes: [],
+    activeId: "",
+    activeMeta: undefined,
+    outline: [],
+    markdownChars: 0,
+    collabPeers: [],
+    onOpenNote: vi.fn(),
+    onJump: vi.fn(),
+    onCanvasClick: vi.fn(),
+    onOpenShortcuts: vi.fn(),
+    onCreateFirstNote: vi.fn(),
+    t: (key, params) => translate("en", key, params),
+  });
+
+  const components: unknown[] = [];
+  walk(workspace, (node) => {
+    components.push(node.type);
+    if (node.type === NotesEmptyState) {
+      expect(textOf(findButton(NotesEmptyState(node.props as unknown as Parameters<typeof NotesEmptyState>[0]))))
+        .toBe("Create your first note");
+    }
+    if (node.type === StatusBar) {
+      expect(textOf(StatusBar(node.props as unknown as Parameters<typeof StatusBar>[0]))).toBe("");
+    }
+  });
+  expect(components.filter((component) => component === NotesEmptyState)).toHaveLength(1);
+  expect(components).toContain(StatusBar);
+  expect(components).not.toContain(BacklinksPanel);
+  expect(components).not.toContain(OutlinePanel);
 });

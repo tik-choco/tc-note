@@ -5,7 +5,7 @@ import { Icon } from "./Icon";
 export const NEW_NOTE_SHORTCUT = "Alt+N";
 
 /**
- * First-run guide shown in the sidebar while there are no notes at all: one
+ * First-run guide shown in the editor while there are no notes at all: one
  * sentence on what the app is for, a primary button that starts the first
  * note, and the keyboard shortcut for the same action. Renders nothing once a
  * note exists.

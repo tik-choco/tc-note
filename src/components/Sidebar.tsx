@@ -4,7 +4,6 @@ import type { Folder, NoteMeta } from "../lib/mistlib";
 import { folderSync } from "../lib/folderSync";
 import { isImeComposing, UNFILED } from "../lib/util";
 import { NoteList } from "./NoteList";
-import { NotesEmptyState } from "./NotesEmptyState";
 import { NoteBulkBar } from "./NoteBulkBar";
 import { FolderDeleteButton } from "./FolderActions";
 import { FolderShareButton } from "./FolderShareButton";
@@ -264,8 +263,6 @@ export function Sidebar(props: {
       </div>
 
       <div class="sidebar-scroll">
-        <NotesEmptyState noteCount={hasAnyNotes ? 1 : 0} t={t} onCreateNote={onNewNote} />
-
         {favorites.length > 0 && (
           <div class="note-section">
             {/* The star lives in the markup rather than inside the translated
@@ -369,7 +366,7 @@ export function Sidebar(props: {
                   />
                   <FolderDeleteButton folder={folder} onDelete={onDeleteFolder} />
                 </div>
-                {expanded && (
+                {expanded && hasAnyNotes && (
                   <NoteList
                     listId={`folder:${folder.id}`}
                     notes={notesHere}
@@ -411,19 +408,21 @@ export function Sidebar(props: {
               <Icon name="add" size={16} />
             </button>
           </div>
-          <NoteList
-            listId="unfiled"
-            notes={unfiledNotes}
-            folders={folders}
-            activeId={activeId}
-            manuallySharedNoteIds={manuallySharedNoteIds}
-            connectedNoteId={connectedNoteId}
-            selection={selection}
-            onSelect={onSelectNote}
-            onDelete={onDeleteNote}
-            onToggleFavorite={onToggleFavorite}
-            onMoveFolder={onMoveFolder}
-          />
+          {hasAnyNotes && (
+            <NoteList
+              listId="unfiled"
+              notes={unfiledNotes}
+              folders={folders}
+              activeId={activeId}
+              manuallySharedNoteIds={manuallySharedNoteIds}
+              connectedNoteId={connectedNoteId}
+              selection={selection}
+              onSelect={onSelectNote}
+              onDelete={onDeleteNote}
+              onToggleFavorite={onToggleFavorite}
+              onMoveFolder={onMoveFolder}
+            />
+          )}
         </div>
       </div>
 

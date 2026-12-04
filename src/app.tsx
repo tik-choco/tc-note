@@ -1,5 +1,4 @@
 import { resolveWikiLink } from "./lib/wikiLinks";
-import { BacklinksPanel } from "./components/BacklinksPanel";
 import { roomRevoked } from "./lib/vault/indexMetadata";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
@@ -51,8 +50,7 @@ import { Sidebar } from "./components/Sidebar";
 import { StorageProtectionOffer } from "./components/StorageProtectionOffer";
 import { EditorToolbar } from "./components/EditorToolbar";
 import { BlockEditor } from "./components/BlockEditor";
-import { OutlinePanel } from "./components/OutlinePanel";
-import { StatusBar } from "./components/StatusBar";
+import { NoteWorkspace } from "./components/NoteWorkspace";
 import { Toast } from "./components/Toast";
 import { SettingsModal } from "./components/SettingsModal";
 import { LlmChatPanel } from "./components/LlmChatPanel";
@@ -886,7 +884,20 @@ export function App() {
 
         <StorageProtectionOffer hasSaved={session.hasSaved} />
 
-        <div class="content-area" onClick={handleCanvasClick}>
+        <NoteWorkspace
+          notes={notes}
+          activeId={activeId}
+          activeMeta={activeMeta}
+          outline={outline}
+          markdownChars={content.length}
+          collabPeers={collab.peers}
+          onOpenNote={handleSelectNote}
+          onJump={blockActions.jumpToOffset}
+          onCanvasClick={handleCanvasClick}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
+          onCreateFirstNote={onboardingOpen ? undefined : handleNewNote}
+          t={t}
+        >
           <BlockEditor
             isFirstNote={notes.length === 0}
             titleInputRef={session.titleInputRef}
@@ -919,17 +930,7 @@ export function App() {
             wikiTitles={wikiTitles}
             onOpenWikiLink={handleOpenWikiLink}
           />
-          <BacklinksPanel noteId={activeId} notes={notes} onOpenNote={handleSelectNote} />
-          <OutlinePanel outline={outline} onJump={blockActions.jumpToOffset} />
-        </div>
-
-        <StatusBar
-          isFirstNote={notes.length === 0}
-          activeMeta={activeMeta}
-          markdownChars={content.length}
-          collabPeers={collab.peers}
-          onOpenShortcuts={() => setShortcutsOpen(true)}
-        />
+        </NoteWorkspace>
       </main>
 
       <Toast toasts={toasts} onDismiss={dismissToast} />

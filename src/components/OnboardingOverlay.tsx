@@ -269,7 +269,7 @@ export function OnboardingOverlay(props: {
             )}
             {step === 0 && (
               <button class="ob-btn ob-btn-accent" type="button" onClick={onCreateFirstNote ?? (() => setStep(1))}>
-                {t("onboarding.start")}
+                {t(onCreateFirstNote ? "sidebar.emptyState.create" : "onboarding.start")}
                 <Icon name="chevron-right" size={16} />
               </button>
             )}

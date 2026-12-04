@@ -420,10 +420,9 @@ export function Block(props: {
     // escape, not a literal " ": a plain space collapses under white-space:
     // normal, leaving the row only its 4px of padding tall, so blank lines
     // rendered as slivers and everything below them sat too high.
-    const placeholder = props.isFirstNote ? "block.startFirstNote" : "block.clickToStart";
     return (
       <div class="block block-empty" style={peerBorder} onClick={onActivate} onKeyDown={handleActivateKeyDown} tabIndex={0} role="button" title={peerLabel ?? t("block.clickToEdit")}>
-        {showEmptyPlaceholder ? t(placeholder) : "\u00a0"}
+        {showEmptyPlaceholder && !props.isFirstNote ? t("block.clickToStart") : "\u00a0"}
       </div>
     );
   }
