@@ -22,6 +22,7 @@ const SAMPLE_PARAMS = {
   imported: 3,
   skipped: 1,
   time: "12:00",
+  formats: ".md, .bib",
   error: "boom",
   shortcut: "Alt+N",
   a: 1,

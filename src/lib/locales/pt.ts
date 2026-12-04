@@ -121,7 +121,8 @@ export const pt: Record<TranslationKey, Entry> = {
   "folderShare.explainIdle": "Compartilhe esta pasta para convidar outras pessoas a acessar as notas e subpastas.",
 
   "import.noContent": "Nenhum conteúdo importável foi encontrado",
-  "import.unsupportedFormat": "Formato de arquivo não compatível (só é possível importar arquivos .md)",
+  "import.unsupportedFormat": ({ formats }) => `Formato de arquivo incompatível. Formatos aceitos: ${formats}`,
+  "import.failed": "Não foi possível importar o arquivo",
 
   "collabButton.status.idle": "Colaboração",
   "collabButton.status.connecting": "Conectando...",

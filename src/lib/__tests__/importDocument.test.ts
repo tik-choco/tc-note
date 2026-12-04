@@ -4,12 +4,9 @@ import type { NoteMeta } from "../mistlib";
 // importDocument only needs mistlib's note-creation surface, so mock it
 // directly rather than mistlib's underlying wasm store (already covered by
 // mistlib's own callers) — keeps this test focused on import logic.
-const { saveNote, setNoteFolder } = vi.hoisted(() => ({
-  saveNote: vi.fn(),
-  setNoteFolder: vi.fn(),
-}));
+const saveNote = vi.hoisted(() => vi.fn());
 
-vi.mock("../mistlib", () => ({ saveNote, setNoteFolder }));
+vi.mock("../mistlib", () => ({ saveNote }));
 
 // storage_get/ensureMistNode back the cid dual-read path (see contract A /
 // storage-fix-spec): mock both directly, matching noteInbox.test.ts's style.
@@ -49,7 +46,8 @@ function makeMeta(id: string, title: string): NoteMeta {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal("localStorage", createMemoryStorage());
-  saveNote.mockImplementation(async (id: string, title: string) => makeMeta(id, title));
+  saveNote.mockImplementation(async (id: string, title: string, _content: string, _expected: undefined, folderId: string | null) =>
+    ({ ...makeMeta(id, title), folderId }));
   ensureMistNode.mockResolvedValue(undefined);
 });
 
@@ -128,8 +126,8 @@ describe("listPdfViewerDocuments", () => {
     const result = await importPdfViewerDocument("cidonly.pdf", null);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "cidonly.pdf", "OCR本文");
-    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "cidonly.pdf (en)", "English body");
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "cidonly.pdf", "OCR本文", undefined, null);
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "cidonly.pdf (en)", "English body", undefined, null);
   });
 });
 
@@ -142,8 +140,7 @@ describe("importPdfViewerDocument", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.notes).toHaveLength(1);
-    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "meeting.pdf", "本文");
-    expect(setNoteFolder).not.toHaveBeenCalled();
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "meeting.pdf", "本文", undefined, null);
   });
 
   it("creates a summary note and translation notes alongside the main note", async () => {
@@ -161,11 +158,10 @@ describe("importPdfViewerDocument", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.notes).toHaveLength(4);
-    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "meeting.pdf", "本文");
-    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "meeting.pdf (要約)", "要約本文");
-    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "meeting.pdf (en)", "English body");
-    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "meeting.pdf (ko)", "한국어 본문");
-    expect(setNoteFolder).toHaveBeenCalledTimes(4);
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "meeting.pdf", "本文", undefined, "folder-1");
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "meeting.pdf (要約)", "要約本文", undefined, "folder-1");
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "meeting.pdf (en)", "English body", undefined, "folder-1");
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "meeting.pdf (ko)", "한국어 본문", undefined, "folder-1");
     expect(result.notes.every((n) => n.folderId === "folder-1")).toBe(true);
   });
 
@@ -182,8 +178,8 @@ describe("importPdfViewerDocument", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.notes).toHaveLength(2);
-    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "old.pdf", "OCR本文");
-    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "old.pdf (en)", "English body");
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "old.pdf", "OCR本文", undefined, null);
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "old.pdf (en)", "English body", undefined, null);
   });
 
   it("returns noContent when a bare-CID entry's storage_get resolution fails", async () => {
@@ -213,12 +209,12 @@ describe("importDocument / plain markdown", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.notes).toHaveLength(1);
-    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "My Notes", "# hello\nSee [[Project|the project]].");
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "My Notes", "# hello\nSee [[Project|the project]].", undefined, null);
   });
 
   it("places the note into the given folder", async () => {
     await importDocument("notes.md", "content", "folder-9");
-    expect(setNoteFolder).toHaveBeenCalledWith(expect.any(String), "folder-9");
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "notes", "content", undefined, "folder-9");
   });
 });
 
@@ -232,12 +228,14 @@ describe("importDocument / bibtex", () => {
       expect.any(String),
       "references",
       "```bibtex\n@article{doe2020, title = {X}}\n```",
+      undefined,
+      null,
     );
   });
 
   it("places the note into the given folder", async () => {
     await importDocument("refs.bib", "@article{k1, title = {X}}", "folder-9");
-    expect(setNoteFolder).toHaveBeenCalledWith(expect.any(String), "folder-9");
+    expect(saveNote).toHaveBeenCalledWith(expect.any(String), "refs", "```bibtex\n@article{k1, title = {X}}\n```", undefined, "folder-9");
   });
 });
 

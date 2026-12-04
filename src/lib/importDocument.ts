@@ -2,7 +2,7 @@
 // as one or more notes. tc-pdf-viewer runs on the same origin and shares
 // localStorage with tc-note, so its OCR/translation indexes are read
 // directly rather than via a file-based bundle format. Reuses mistlib's own
-// note-creation path (saveNote/setNoteFolder) rather than touching note
+// note-creation path (saveNote) rather than touching note
 // storage directly.
 //
 // The OCR index additionally goes through the shared bus (sharedBus.ts, see
@@ -11,7 +11,7 @@
 // only carries a pointer back to the legacy key plus a change notification;
 // the direct localStorage read below remains the source of truth and the
 // fallback when the shared-bus record is absent or stale.
-import { saveNote, setNoteFolder, type NoteMeta } from "./mistlib";
+import { saveNote, type NoteMeta } from "./mistlib";
 import { newId } from "./util";
 import { readShared, subscribeShared } from "./sharedBus";
 import { storage_get } from "@tik-choco/mistlib-web";
@@ -49,11 +49,8 @@ export type ImportDocumentResult =
   | { ok: true; notes: NoteMeta[] }
   | { ok: false; error: ImportErrorCode };
 
-async function createNote(title: string, content: string, folderId: string | null): Promise<NoteMeta> {
-  const meta = await saveNote(newId(), title, content);
-  if (folderId === null) return meta;
-  setNoteFolder(meta.id, folderId);
-  return { ...meta, folderId };
+function createNote(title: string, content: string, folderId: string | null): Promise<NoteMeta> {
+  return saveNote(newId(), title, content, undefined, folderId);
 }
 
 function readJsonRecord(key: string): Record<string, unknown> {

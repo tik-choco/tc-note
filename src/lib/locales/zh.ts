@@ -119,7 +119,8 @@ export const zh: Record<TranslationKey, Entry> = {
   "folderShare.explainIdle": "共享此文件夹即可邀请其他人访问其中的所有笔记和子文件夹。",
 
   "import.noContent": "未找到可导入的内容",
-  "import.unsupportedFormat": "不支持的文件格式（仅可导入 .md 文件）",
+  "import.unsupportedFormat": ({ formats }) => `不支持的文件格式（支持的格式：${formats}）`,
+  "import.failed": "无法导入文件",
 
   "collabButton.status.idle": "协作",
   "collabButton.status.connecting": "正在连接...",

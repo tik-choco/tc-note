@@ -583,12 +583,24 @@ export function App() {
 
   const firstNoteImportRef = useRef<HTMLInputElement>(null);
 
-  async function handleImportFile(file: File, openImported = false) {
-    const text = await file.text();
-    const targetFolderId = activeMeta?.folderId ?? null;
-    const result = await importDocument(file.name, text, targetFolderId);
+  async function handleImportFile(file: File, accept: string, openImported = false) {
+    const formats = accept.split(",");
+    const fileName = file.name.toLowerCase();
+    if (!formats.some((format) => fileName.endsWith(format))) {
+      showToast(t("import.unsupportedFormat", { formats: formats.join(", ") }));
+      return;
+    }
+
+    let result;
+    try {
+      const text = await file.text();
+      result = await importDocument(file.name, text, activeMeta?.folderId ?? null);
+    } catch {
+      showToast(t("import.failed"));
+      return;
+    }
     if (!result.ok) {
-      showToast(t(`import.${result.error}`));
+      showToast(t(`import.${result.error}`, { formats: formats.join(", ") }));
       return;
     }
     setNotes(listNotes());
@@ -915,9 +927,10 @@ export function App() {
           accept=".md"
           hidden
           onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) void handleImportFile(file, true);
+            const input = event.currentTarget;
+            const file = input.files?.[0];
+            input.value = "";
+            if (file) void handleImportFile(file, input.accept, true);
           }}
         />
         <NoteWorkspace

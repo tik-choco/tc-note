@@ -176,8 +176,12 @@ const dict = {
     en: "No importable content was found",
   },
   "import.unsupportedFormat": {
-    ja: "対応していないファイル形式です(.md のみインポートできます)",
-    en: "Unsupported file format (only .md files can be imported)",
+    ja: ({ formats }) => `対応していないファイル形式です（対応形式: ${formats}）`,
+    en: ({ formats }) => `Unsupported file format. Supported formats: ${formats}`,
+  },
+  "import.failed": {
+    ja: "ファイルをインポートできませんでした",
+    en: "Could not import the file",
   },
 
   // The toolbar icon only opens the collab menu (an explicit button inside

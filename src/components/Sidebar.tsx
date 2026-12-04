@@ -43,7 +43,7 @@ export function Sidebar(props: {
   onToday: () => void;
   onMeetingNote: () => void;
   onNewNoteInFolder: (folderId: string) => void;
-  onImportFile: (file: File) => void;
+  onImportFile: (file: File, accept: string) => void;
   hasAnyNotes: boolean;
   searchOpen: boolean;
   onSearchOpenChange: (open: boolean) => void;
@@ -255,9 +255,10 @@ export function Sidebar(props: {
           accept=".md,.bib"
           style={{ display: "none" }}
           onChange={(e) => {
-            const file = (e.target as HTMLInputElement).files?.[0];
-            (e.target as HTMLInputElement).value = "";
-            if (file) onImportFile(file);
+            const input = e.currentTarget;
+            const file = input.files?.[0];
+            input.value = "";
+            if (file) onImportFile(file, input.accept);
           }}
         />
       </div>

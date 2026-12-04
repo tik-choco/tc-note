@@ -116,7 +116,8 @@ export const zhHant: Record<TranslationKey, Entry> = {
   "folderShare.explainIdle": "分享這個資料夾，即可邀請他人存取其中所有筆記與子資料夾。",
 
   "import.noContent": "未找到可匯入的內容",
-  "import.unsupportedFormat": "不支援的檔案格式（僅可匯入 .md 檔案）",
+  "import.unsupportedFormat": ({ formats }) => `不支援的檔案格式（支援的格式：${formats}）`,
+  "import.failed": "無法匯入檔案",
 
   "collabButton.status.idle": "協作",
   "collabButton.status.connecting": "正在連線...",

@@ -295,6 +295,7 @@ export async function saveNote(
   title: string,
   markdown: string,
   expected?: Pick<NoteMeta, "cid" | "title" | "updatedAt">,
+  initialFolderId: string | null = null,
 ): Promise<NoteMeta> {
   await ensureMistNode();
   const data = new TextEncoder().encode(markdown);
@@ -313,7 +314,7 @@ export async function saveNote(
     cid,
     updatedAt: Date.now(),
     favorite: existingIdx >= 0 ? index[existingIdx].favorite : false,
-    folderId: existingIdx >= 0 ? index[existingIdx].folderId : null,
+    folderId: current ? current.folderId : initialFolderId,
     preview: makePreview(markdown),
   };
   if (existingIdx >= 0) {

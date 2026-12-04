@@ -119,7 +119,8 @@ export const ko: Record<TranslationKey, Entry> = {
   "folderShare.explainIdle": "이 폴더를 공유하면 모든 노트와 하위 폴더에 다른 사람을 초대할 수 있습니다.",
 
   "import.noContent": "가져올 수 있는 콘텐츠를 찾을 수 없습니다",
-  "import.unsupportedFormat": "지원하지 않는 파일 형식입니다 (.md 파일만 가져올 수 있습니다)",
+  "import.unsupportedFormat": ({ formats }) => `지원하지 않는 파일 형식입니다. 지원 형식: ${formats}`,
+  "import.failed": "파일을 가져올 수 없습니다",
 
   "collabButton.status.idle": "공동 편집",
   "collabButton.status.connecting": "연결 중...",

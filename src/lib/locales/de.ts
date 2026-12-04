@@ -120,7 +120,8 @@ export const de: Record<TranslationKey, Entry> = {
   "folderShare.explainIdle": "Teile den Ordner, um andere zu allen Notizen und Unterordnern einzuladen.",
 
   "import.noContent": "Es wurde kein importierbarer Inhalt gefunden",
-  "import.unsupportedFormat": "Nicht unterstütztes Dateiformat (nur .md-Dateien können importiert werden)",
+  "import.unsupportedFormat": ({ formats }) => `Nicht unterstütztes Dateiformat. Unterstützte Formate: ${formats}`,
+  "import.failed": "Die Datei konnte nicht importiert werden",
 
   "collabButton.status.idle": "Zusammenarbeit",
   "collabButton.status.connecting": "Verbindung wird hergestellt...",
