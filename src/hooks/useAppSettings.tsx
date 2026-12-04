@@ -2,6 +2,7 @@ import { createContext } from "preact";
 import { useContext, useEffect, useMemo, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import {
+  applyDocumentLanguage,
   loadAppSettings,
   saveAppSettings,
   type AppSettings,
@@ -61,7 +62,7 @@ export function AppSettingsProvider(props: { children: ComponentChildren }) {
   // Keep the document's lang attribute in sync so assistive tech and the
   // browser (spellcheck, font selection) follow the UI language.
   useEffect(() => {
-    document.documentElement.lang = settings.language;
+    applyDocumentLanguage(document.documentElement, settings.language);
   }, [settings.language]);
 
   function persist(next: AppSettings) {

@@ -44,9 +44,45 @@ export function isAppSettings(value: unknown): value is AppSettings {
   return isTheme(s.theme) && isLanguage(s.language);
 }
 
+/**
+ * Picks the UI language for a first visit from the browser's preferred
+ * languages (navigator.languages), in order. The first tag we support wins;
+ * Japanese is the fallback when none match.
+ */
+export function languageFromBrowser(preferred: readonly string[] | null | undefined): Language {
+  for (const raw of preferred ?? []) {
+    if (typeof raw !== "string") continue;
+    const parts = raw.trim().toLowerCase().replace(/_/g, "-").split("-");
+    const primary = parts[0];
+    if (primary === "zh") {
+      const rest = parts.slice(1);
+      if (rest.some(part => part === "hant" || part === "tw" || part === "hk" || part === "mo")) return "zh-TW";
+      return rest.length === 0 ? "zh" : "zh-CN";
+    }
+    if (isLanguage(primary)) return primary;
+  }
+  return DEFAULT_APP_SETTINGS.language;
+}
+
+function browserLanguages(): readonly string[] {
+  if (typeof navigator === "undefined") return [];
+  if (Array.isArray(navigator.languages) && navigator.languages.length > 0) return navigator.languages;
+  return navigator.language ? [navigator.language] : [];
+}
+
+/** Settings for a visitor with nothing saved yet: the UI language follows the browser. */
+export function initialAppSettings(preferred: readonly string[] = browserLanguages()): AppSettings {
+  return { ...DEFAULT_APP_SETTINGS, language: languageFromBrowser(preferred) };
+}
+
 export function loadAppSettings(): AppSettings {
   const revision = readAppSettingsRevision();
-  return revision ? { theme: revision.theme, language: revision.language } : DEFAULT_APP_SETTINGS;
+  return revision ? { theme: revision.theme, language: revision.language } : initialAppSettings();
+}
+
+/** Keeps <html lang> in step with the UI language for assistive tech, spellcheck and fonts. */
+export function applyDocumentLanguage(root: { lang: string }, language: Language): void {
+  if (root.lang !== language) root.lang = language;
 }
 
 export function readAppSettingsRevision(): AppSettingsRevision | null {

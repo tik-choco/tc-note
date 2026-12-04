@@ -4,7 +4,7 @@ import './index.css'
 import { App } from './app.tsx'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt.tsx'
 import { AppSettingsProvider } from './hooks/useAppSettings'
-import { loadAppSettings } from './lib/appSettings'
+import { applyDocumentLanguage, loadAppSettings } from './lib/appSettings'
 import { writeAppManifest } from './lib/appManifest'
 import { BUS_VERSION } from './lib/sharedBus'
 
@@ -12,7 +12,9 @@ import { BUS_VERSION } from './lib/sharedBus'
 // wrong theme while waiting for AppSettingsProvider's effect to run —
 // AppSettingsProvider re-applies it on mount (and on every change), this is
 // just to win the race against the initial render.
-const initialTheme = loadAppSettings().theme
+const initialSettings = loadAppSettings()
+const initialTheme = initialSettings.theme
+applyDocumentLanguage(document.documentElement, initialSettings.language)
 if (initialTheme !== 'system') {
   document.documentElement.setAttribute('data-theme', initialTheme)
 }
