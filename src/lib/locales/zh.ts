@@ -72,6 +72,7 @@ export const zh: Record<TranslationKey, Entry> = {
   "statusBar.peersEditing": (params) => `${params.count} 人正在编辑`,
 
   "block.clickToEdit": "点击编辑",
+  "block.startFirstNote": "开始输入以创建第一篇笔记",
   "block.clickToStart": "点击开始输入...",
   "block.placeholder": "在此输入...",
 

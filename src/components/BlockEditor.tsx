@@ -28,6 +28,7 @@ export function BlockEditor(props: {
   onOpenWikiLink?: (title: string) => void;
   titleInputRef: Ref<HTMLInputElement>;
   title: string;
+  isFirstNote: boolean;
   onTitleChange: (title: string) => void;
   blocks: string[];
   /** Stable per-block ids parallel to `blocks`, from useCollab — used as row keys so a
@@ -293,6 +294,7 @@ export function BlockEditor(props: {
             onExtendBlockSelection={(dir) => onExtendBlockSelection(i, dir)}
             onNavigateBlock={(dir, column) => onNavigateBlock(i, dir, column)}
             showEmptyPlaceholder={blocks.length === 1}
+            isFirstNote={props.isFirstNote}
             peerEditors={collabPeers.filter((p) => p.activeBlock === i)}
             bibliography={bibliography}
           />

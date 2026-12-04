@@ -72,6 +72,7 @@ export const ko: Record<TranslationKey, Entry> = {
   "statusBar.peersEditing": (params) => `${params.count}명이 편집 중`,
 
   "block.clickToEdit": "클릭하여 편집",
+  "block.startFirstNote": "입력을 시작해 첫 노트를 만들어 보세요",
   "block.clickToStart": "클릭하여 입력 시작...",
   "block.placeholder": "여기에 입력하세요...",
 

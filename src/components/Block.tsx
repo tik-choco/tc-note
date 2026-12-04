@@ -272,6 +272,7 @@ export function Block(props: {
    *  the sole block of an empty note — otherwise repeated blank lines (e.g. from
    *  pressing Enter several times) would each print the invite text. */
   showEmptyPlaceholder?: boolean;
+  isFirstNote?: boolean;
   /** Known citekey -> entry map for the whole note (see collectBibliography),
    *  used to linkify "@key" mentions in rendered prose and to look up the
    *  hover card's contents. */
@@ -419,9 +420,10 @@ export function Block(props: {
     // escape, not a literal " ": a plain space collapses under white-space:
     // normal, leaving the row only its 4px of padding tall, so blank lines
     // rendered as slivers and everything below them sat too high.
+    const placeholder = props.isFirstNote ? "block.startFirstNote" : "block.clickToStart";
     return (
       <div class="block block-empty" style={peerBorder} onClick={onActivate} onKeyDown={handleActivateKeyDown} tabIndex={0} role="button" title={peerLabel ?? t("block.clickToEdit")}>
-        {showEmptyPlaceholder ? t("block.clickToStart") : "\u00a0"}
+        {showEmptyPlaceholder ? t(placeholder) : "\u00a0"}
       </div>
     );
   }

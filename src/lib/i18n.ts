@@ -95,6 +95,7 @@ const dict = {
   },
 
   "block.clickToEdit": { ja: "クリックして編集", en: "Click to edit" },
+  "block.startFirstNote": { ja: "入力して最初のノートを作成", en: "Start typing to create your first note" },
   "block.clickToStart": { ja: "クリックして入力を開始...", en: "Click to start typing..." },
   "block.placeholder": { ja: "入力してください...", en: "Type here..." },
 

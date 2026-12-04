@@ -47,6 +47,21 @@ const persistence = vi.hoisted(() => ({ listNotes: vi.fn(), loadNote: vi.fn(), s
 vi.mock("../../lib/mistlib", () => persistence);
 vi.mock("../../lib/noteDocExport", () => ({ schedulePublishNoteDocIndex: vi.fn() }));
 
+vi.mock("../useAppSettings", async () => {
+  const { translate } = await import("../../lib/i18n");
+  return {
+    useAppSettings: () => ({ language: "en" }),
+    useT: () => (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
+      translate("en", key, params),
+  };
+});
+vi.mock("../../components/LivePreviewEditor", () => ({ LivePreviewEditor: vi.fn() }));
+vi.mock("../../components/MermaidBlock", () => ({ MermaidBlock: vi.fn() }));
+vi.mock("dompurify", () => ({ default: { addHook: vi.fn() } }));
+
+import { Block } from "../../components/Block";
+import { StatusBar } from "../../components/StatusBar";
+import { createBlockActions } from "../../lib/blockActions";
 import { useNoteSession } from "../useNoteSession";
 import { notifyNoteChange } from "../../lib/noteChanges";
 
@@ -86,6 +101,54 @@ afterEach(() => {
   harness.reset();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+it("saves the first block as a new note and shows its updated status", async () => {
+  const [template] = storedNotes;
+  storedNotes = [];
+  persistence.saveNote.mockImplementation(async (id: string, title: string, markdown: string) => {
+    const note = { ...template, id, title, preview: markdown, updatedAt: Date.now() };
+    storedNotes = [note];
+    return note;
+  });
+
+  function renderBlock() {
+    const session = renderSession();
+    const actions = createBlockActions(session);
+    return Block({
+      index: 0,
+      isFirstNote: storedNotes.length === 0,
+      text: session.blocksSnapshot[0],
+      active: session.activeBlockIndex === 0,
+      onActivate: () => session.setActiveBlockIndex(0),
+      onChange: (value) => actions.updateBlock(0, value),
+      onDeactivate: actions.deactivateBlock,
+      onSplit: (cursor, paste) => actions.splitBlockAtCursor(0, cursor, paste),
+      onMergeIntoPrevious: () => actions.mergeIntoPrevious(0),
+    });
+  }
+
+  function displayedStatus() {
+    const session = renderSession();
+    const activeMeta = storedNotes.find((note) => note.id === session.activeId);
+    return StatusBar({ activeMeta, isFirstNote: storedNotes.length === 0, markdownChars: session.content.length }).props.children[0].props.children;
+  }
+
+  expect(displayedStatus()).toBe("No notes");
+  const blank = renderBlock();
+  expect(blank.props.children).toBe("Start typing to create your first note");
+  await vi.advanceTimersByTimeAsync(800);
+  expect(persistence.saveNote).not.toHaveBeenCalled();
+
+  blank.props.onClick();
+  renderBlock().props.onChange("My first note");
+  const edited = renderSession();
+  await vi.advanceTimersByTimeAsync(800);
+
+  expect(persistence.saveNote).toHaveBeenCalledExactlyOnceWith(edited.activeId, "My first note", "My first note");
+  expect(storedNotes).toHaveLength(1);
+  expect(renderSession().status).toBe("saved");
+  expect(displayedStatus()).toMatch(/^Updated/);
 });
 
 describe("note session refresh", () => {

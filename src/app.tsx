@@ -841,6 +841,7 @@ export function App() {
 
         <div class="content-area" onClick={handleCanvasClick}>
           <BlockEditor
+            isFirstNote={notes.length === 0}
             titleInputRef={session.titleInputRef}
             title={title}
             onTitleChange={session.setTitle}
@@ -876,6 +877,7 @@ export function App() {
         </div>
 
         <StatusBar
+          isFirstNote={notes.length === 0}
           activeMeta={activeMeta}
           markdownChars={content.length}
           collabPeers={collab.peers}

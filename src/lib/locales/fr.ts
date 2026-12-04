@@ -74,6 +74,7 @@ export const fr: Record<TranslationKey, Entry> = {
     `${params.count} ${Number(params.count) < 2 ? "personne" : "personnes"} en cours de modification`,
 
   "block.clickToEdit": "Cliquer pour modifier",
+  "block.startFirstNote": "Commencez à écrire pour créer votre première note",
   "block.clickToStart": "Cliquer pour commencer à écrire...",
   "block.placeholder": "Écrivez ici...",
 

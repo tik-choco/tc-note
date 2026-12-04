@@ -5,6 +5,7 @@ import { useAppSettings, useT } from "../hooks/useAppSettings";
 import { Icon } from "./Icon";
 
 export function StatusBar(props: {
+  isFirstNote: boolean;
   activeMeta: NoteMeta | undefined;
   markdownChars: number;
   collabPeers?: PeerInfo[];
@@ -16,7 +17,7 @@ export function StatusBar(props: {
   return (
     <div class="status-bar">
       <span title={activeMeta ? formatTime(activeMeta.updatedAt, language) : undefined}>
-        {activeMeta ? t("statusBar.updated", { time: formatRelativeTime(activeMeta.updatedAt, language) }) : t("statusBar.unsaved")}
+        {activeMeta ? t("statusBar.updated", { time: formatRelativeTime(activeMeta.updatedAt, language) }) : t(props.isFirstNote ? "noteList.empty" : "statusBar.unsaved")}
       </span>
       <span>{t("statusBar.markdownChars", { count: markdownChars })}</span>
       {collabPeers.length > 0 && (

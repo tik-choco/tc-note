@@ -73,6 +73,7 @@ export const de: Record<TranslationKey, Entry> = {
     `${params.count} ${Number(params.count) === 1 ? "Person bearbeitet" : "Personen bearbeiten"} gerade`,
 
   "block.clickToEdit": "Zum Bearbeiten klicken",
+  "block.startFirstNote": "Beginne zu schreiben, um deine erste Notiz zu erstellen",
   "block.clickToStart": "Zum Schreiben klicken...",
   "block.placeholder": "Hier eingeben...",
 
