@@ -156,6 +156,7 @@ export const de: Record<TranslationKey, Entry> = {
   "sidebar.searchTitle": "Suchen (Ctrl+K)",
   "sidebar.searchAriaLabel": "Suchen",
   "sidebar.emptyState.purpose": "TC Note ist ein Ort, um Notizen in Markdown zu schreiben und zu ordnen.",
+  "sidebar.emptyState.importMarkdown": "Markdown importieren",
   "sidebar.emptyState.create": "Erste Notiz erstellen",
   "sidebar.emptyState.shortcut": (params) => `Oder drücken Sie ${params.shortcut} für eine neue Notiz`,
   "sidebar.favorites": "Favoriten",

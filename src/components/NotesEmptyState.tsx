@@ -7,9 +7,8 @@ export const NEW_NOTE_SHORTCUT = "Alt+N";
 
 /**
  * First-run guide shown in the editor while there are no notes at all: one
- * sentence on what the app is for, a primary button that starts the first
- * note, and the keyboard shortcut for the same action. Renders nothing once a
- * note exists.
+ * sentence on what the app is for, actions to create or import a note, and
+ * the keyboard shortcut for creating a note. Renders nothing once a note exists.
  *
  * Takes `t` as a prop instead of calling useT() so it stays a pure function
  * of its props.
@@ -18,6 +17,7 @@ export function NotesEmptyState(props: {
   noteCount: number;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
   onCreateNote: () => void;
+  onImportMarkdown: () => void;
 }) {
   const { noteCount, t, onCreateNote } = props;
   if (noteCount > 0) return null;
@@ -30,6 +30,10 @@ export function NotesEmptyState(props: {
       <button type="button" class="sidebar-empty-hint-create" onClick={onCreateNote}>
         <Icon name="add" size={16} />
         {t("sidebar.emptyState.create")}
+      </button>
+      <button type="button" class="sidebar-empty-hint-import" onClick={props.onImportMarkdown}>
+        <Icon name="upload" size={16} />
+        {t("sidebar.emptyState.importMarkdown")}
       </button>
       <p class="sidebar-empty-hint-shortcut">{t("sidebar.emptyState.shortcut", { shortcut: formatShortcut(NEW_NOTE_SHORTCUT) })}</p>
     </div>

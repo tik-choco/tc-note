@@ -21,6 +21,7 @@ export function NoteWorkspace(props: {
   onCanvasClick: JSX.MouseEventHandler<HTMLDivElement>;
   onOpenShortcuts: () => void;
   onCreateFirstNote?: () => void;
+  onImportMarkdown: () => void;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }) {
   const { notes, onCreateFirstNote } = props;
@@ -30,7 +31,12 @@ export function NoteWorkspace(props: {
     <>
       <div class="content-area" onClick={props.onCanvasClick}>
         {isFirstNote && onCreateFirstNote && (
-          <NotesEmptyState noteCount={0} t={props.t} onCreateNote={onCreateFirstNote} />
+          <NotesEmptyState
+            noteCount={0}
+            t={props.t}
+            onCreateNote={onCreateFirstNote}
+            onImportMarkdown={props.onImportMarkdown}
+          />
         )}
         {props.children}
         {!isFirstNote && (

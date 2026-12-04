@@ -229,6 +229,7 @@ const dict = {
     ja: "TC Note は、Markdownでメモを書いて整理できるノートアプリです。",
     en: "TC Note is a place to write and organize your notes in Markdown.",
   },
+  "sidebar.emptyState.importMarkdown": { ja: "Markdownをインポート", en: "Import Markdown" },
   "sidebar.emptyState.create": { ja: "最初のノートを作成", en: "Create your first note" },
   "sidebar.emptyState.shortcut": {
     ja: (params) => `${params.shortcut} でも新規ノートを作成できます`,

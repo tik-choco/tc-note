@@ -154,6 +154,7 @@ export const zh: Record<TranslationKey, Entry> = {
   "sidebar.searchTitle": "搜索 (Ctrl+K)",
   "sidebar.searchAriaLabel": "搜索",
   "sidebar.emptyState.purpose": "TC Note 是一款用 Markdown 书写和整理笔记的应用。",
+  "sidebar.emptyState.importMarkdown": "导入 Markdown",
   "sidebar.emptyState.create": "创建第一篇笔记",
   "sidebar.emptyState.shortcut": (params) => `也可以按 ${params.shortcut} 新建笔记`,
   "sidebar.favorites": "收藏",

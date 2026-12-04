@@ -564,7 +564,9 @@ export function App() {
   const handleNewNoteRef = useRef(handleNewNote);
   handleNewNoteRef.current = handleNewNote;
 
-  async function handleImportFile(file: File) {
+  const firstNoteImportRef = useRef<HTMLInputElement>(null);
+
+  async function handleImportFile(file: File, openImported = false) {
     const text = await file.text();
     const targetFolderId = activeMeta?.folderId ?? null;
     const result = await importDocument(file.name, text, targetFolderId);
@@ -574,6 +576,7 @@ export function App() {
     }
     setNotes(listNotes());
     schedulePublishNoteDocIndex();
+    if (openImported && result.notes[0]) handleSelectNote(result.notes[0].id);
     showToast(t("app.notesImported", { count: result.notes.length }));
   }
 
@@ -884,6 +887,17 @@ export function App() {
 
         <StorageProtectionOffer hasSaved={session.hasSaved} />
 
+        <input
+          ref={firstNoteImportRef}
+          type="file"
+          accept=".md"
+          hidden
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) void handleImportFile(file, true);
+          }}
+        />
         <NoteWorkspace
           notes={notes}
           activeId={activeId}
@@ -896,6 +910,7 @@ export function App() {
           onCanvasClick={handleCanvasClick}
           onOpenShortcuts={() => setShortcutsOpen(true)}
           onCreateFirstNote={onboardingOpen ? undefined : handleNewNote}
+          onImportMarkdown={() => firstNoteImportRef.current?.click()}
           t={t}
         >
           <BlockEditor

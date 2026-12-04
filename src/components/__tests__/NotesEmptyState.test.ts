@@ -17,7 +17,7 @@ vi.mock("../../hooks/useAppSettings", () => ({
 
 // No jsdom in this project's test setup, so the component is called as a
 // plain function and its returned virtual tree is inspected directly.
-type AnyVNode = VNode<{ children?: ComponentChildren; onClick?: () => void }>;
+type AnyVNode = VNode<{ class?: string; children?: ComponentChildren; onClick?: () => void }>;
 
 function isVNode(node: unknown): node is AnyVNode {
   return typeof node === "object" && node !== null && "props" in node && "type" in node;
@@ -39,10 +39,10 @@ function textOf(node: unknown): string {
   return "";
 }
 
-function findButton(tree: unknown): AnyVNode {
+function findButton(tree: unknown, className = "sidebar-empty-hint-create"): AnyVNode {
   let button: AnyVNode | undefined;
   walk(tree, (vnode) => {
-    if (vnode.type === "button") button = vnode;
+    if (vnode.type === "button" && vnode.props.class === className) button = vnode;
   });
   if (!button) throw new Error("no button rendered");
   return button;
@@ -50,7 +50,7 @@ function findButton(tree: unknown): AnyVNode {
 
 function render(lang: Language, notes: string[], onCreateNote: () => void) {
   const t = (key: TranslationKey, params?: Record<string, string | number>) => translate(lang, key, params);
-  return NotesEmptyState({ noteCount: notes.length, t, onCreateNote });
+  return NotesEmptyState({ noteCount: notes.length, t, onCreateNote, onImportMarkdown: vi.fn() });
 }
 
 describe("NotesEmptyState", () => {
@@ -80,7 +80,8 @@ describe("NotesEmptyState", () => {
   });
 });
 
-it("shows one first-note action and hides note details in an empty workspace", () => {
+it("offers creation and import while hiding note details in an empty workspace", () => {
+  const onImportMarkdown = vi.fn();
   const workspace = NoteWorkspace({
     children: null,
     notes: [],
@@ -94,6 +95,7 @@ it("shows one first-note action and hides note details in an empty workspace", (
     onCanvasClick: vi.fn(),
     onOpenShortcuts: vi.fn(),
     onCreateFirstNote: vi.fn(),
+    onImportMarkdown,
     t: (key, params) => translate("en", key, params),
   });
 
@@ -101,8 +103,12 @@ it("shows one first-note action and hides note details in an empty workspace", (
   walk(workspace, (node) => {
     components.push(node.type);
     if (node.type === NotesEmptyState) {
-      expect(textOf(findButton(NotesEmptyState(node.props as unknown as Parameters<typeof NotesEmptyState>[0]))))
-        .toBe("Create your first note");
+      const empty = NotesEmptyState(node.props as unknown as Parameters<typeof NotesEmptyState>[0]);
+      expect(textOf(findButton(empty))).toBe("Create your first note");
+      const importButton = findButton(empty, "sidebar-empty-hint-import");
+      expect(textOf(importButton)).toBe("Import Markdown");
+      importButton.props.onClick?.();
+      expect(onImportMarkdown).toHaveBeenCalledOnce();
     }
     if (node.type === StatusBar) {
       expect(textOf(StatusBar(node.props as unknown as Parameters<typeof StatusBar>[0]))).toBe("");

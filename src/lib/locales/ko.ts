@@ -154,6 +154,7 @@ export const ko: Record<TranslationKey, Entry> = {
   "sidebar.searchTitle": "검색 (Ctrl+K)",
   "sidebar.searchAriaLabel": "검색",
   "sidebar.emptyState.purpose": "TC Note는 Markdown으로 노트를 작성하고 정리하는 앱입니다.",
+  "sidebar.emptyState.importMarkdown": "Markdown 가져오기",
   "sidebar.emptyState.create": "첫 노트 만들기",
   "sidebar.emptyState.shortcut": (params) => `${params.shortcut} 키로도 새 노트를 만들 수 있습니다`,
   "sidebar.favorites": "즐겨찾기",
