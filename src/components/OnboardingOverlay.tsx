@@ -8,6 +8,7 @@ import { createProvider, patchProvider, emptyLlmConfig, loadLlmConfig, resolveMo
 import type { TranslationKey } from "../lib/i18n";
 import { aiSettingsLocale, aiSettingsMessages } from "../lib/aiSettingsMessages";
 import { Icon, type IconName } from "./Icon";
+import { LanguagePicker } from "./LanguagePicker";
 import "../styles/onboarding.css";
 
 // First-run wizard shown by app.tsx as a centered modal overlay: welcome ->
@@ -156,6 +157,9 @@ export function OnboardingOverlay(props: {
             <h2 class="ob-title">{t("onboarding.welcome.title")}</h2>
             <p class="ob-text">{t("onboarding.welcome.body1")}</p>
             {!onCreateFirstNote && <p class="ob-text">{t("onboarding.welcome.body2")}</p>}
+            <div class="ob-field">
+              <LanguagePicker id="onboarding-language" />
+            </div>
           </div>
         )}
 

@@ -3,12 +3,12 @@ import { vaultMessage } from "@tik-choco/mistvault";
 import { VaultPanel } from "@tik-choco/mistvault/preact";
 import "@tik-choco/mistvault/ui.css";
 import { useAppSettings, useT } from "../hooks/useAppSettings";
-import { LANGUAGES, type Language } from "../lib/appSettings";
 import type { TranslationKey } from "../lib/i18n";
 import { requestOnboarding } from "../lib/onboarding";
 import { applyBackup, buildBackup, parseBackup } from "../lib/noteBackup";
 import { folderVaultRooms, subscribeFolderVaults, vault } from "../lib/vault";
 import { cancelVaultLink, confirmVaultLink, hasPendingVaultLink, subscribeVaultLink } from "../lib/vault/link";
+import { LanguagePicker } from "./LanguagePicker";
 
 // How long to leave the "imported" toast on screen before reloading, so the
 // user actually gets to read it instead of the reload cutting it off
@@ -19,22 +19,6 @@ function backupFileName(): string {
   const date = new Date().toISOString().slice(0, 10);
   return `tc-note-backup-${date}.json`;
 }
-
-// Each language is shown in its own name (autonym) so it's recognizable no
-// matter the current UI language — the standard pattern for language pickers,
-// and it avoids an N×N matrix of translated language names.
-const LANGUAGE_LABELS: Record<Language, string> = {
-  ja: "日本語",
-  en: "English",
-  zh: "中文",
-  "zh-CN": "中文（简体）",
-  "zh-TW": "中文（繁體）",
-  es: "Español",
-  fr: "Français",
-  de: "Deutsch",
-  ko: "한국어",
-  pt: "Português",
-};
 
 // [label i18n key, literal key combo] — combos are keyboard keys, identical
 // in both languages, so they stay out of the dictionary.
@@ -61,7 +45,7 @@ export function AppSettingsPanel({
    * modal's --z-modal, so backup feedback is visible over the open dialog. */
   showToast: (message: string) => void;
 }) {
-  const { language, resolvedTheme, setLanguage } = useAppSettings();
+  const { language, resolvedTheme } = useAppSettings();
   const t = useT();
 
   const [exporting, setExporting] = useState(false);
@@ -153,19 +137,7 @@ export function AppSettingsPanel({
   return (
     <>
       <div class="app-settings-section">
-        <label class="app-settings-label" for="app-settings-language">{t("appSettings.language")}</label>
-        <select
-          id="app-settings-language"
-          class="app-settings-select"
-          value={language}
-          onChange={(e) => setLanguage((e.target as HTMLSelectElement).value as Language)}
-        >
-          {LANGUAGES.map((opt) => (
-            <option value={opt} key={opt}>
-              {LANGUAGE_LABELS[opt]}
-            </option>
-          ))}
-        </select>
+        <LanguagePicker id="app-settings-language" />
       </div>
 
       <div class="app-settings-section">
