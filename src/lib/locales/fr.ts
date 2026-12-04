@@ -146,6 +146,11 @@ export const fr: Record<TranslationKey, Entry> = {
   "collab.startSharing": "Démarrer le partage",
 
   "sidebar.newNote": "Nouvelle note",
+  "meetingTemplate.create": "Modèle de réunion",
+  "meetingTemplate.title": "Note de réunion",
+  "meetingTemplate.agenda": "Ordre du jour",
+  "meetingTemplate.decisions": "Décisions",
+  "meetingTemplate.actions": "Actions à mener",
   "sidebar.today": "Aujourd’hui",
   "sidebar.newNoteInFolder": "Ajouter une note à ce dossier",
   "sidebar.import": "Importer un fichier",

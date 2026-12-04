@@ -14,6 +14,7 @@ import {
   listNotes,
   restoreFolder,
   restoreNote,
+  saveNote,
   setFolderRoom,
   setNoteFavorite,
   setNoteFolder,
@@ -25,7 +26,7 @@ import { currentNodeId } from "./lib/mistNode";
 import { extractOutline } from "./lib/outline";
 import { joinBlocks, splitBlocks } from "./lib/blocks";
 import { collectBibliography } from "./lib/bibtex";
-import { isImeComposing, isNarrowScreen, isNewNoteShortcut } from "./lib/util";
+import { isImeComposing, isNarrowScreen, isNewNoteShortcut, newId } from "./lib/util";
 import { importDocument } from "./lib/importDocument";
 import { startAutoImport } from "./lib/autoImport";
 import { createNoteInboxActions, noteInboxTopic } from "./lib/noteInbox";
@@ -519,6 +520,23 @@ export function App() {
     if (isNarrowScreen()) setSidebarOpen(false);
   }
 
+  async function handleMeetingNote() {
+    const title = t("meetingTemplate.title");
+    const markdown = [
+      t("meetingTemplate.agenda"),
+      t("meetingTemplate.decisions"),
+      t("meetingTemplate.actions"),
+    ].map((heading) => `## ${heading}`).join("\n\n");
+    try {
+      const note = await saveNote(newId(), title, markdown);
+      setNotes(listNotes());
+      schedulePublishNoteDocIndex();
+      handleSelectNote(note.id);
+    } catch (error) {
+      showToast(t("editorToolbar.status.saveError", { detail: String(error) }));
+    }
+  }
+
   function handleToday() {
     const now = new Date();
     const month = String(now.getMonth() + 1).padStart(2, "0");
@@ -796,6 +814,7 @@ export function App() {
         onQueryChange={setQuery}
         onNewNote={handleNewNote}
         onToday={handleToday}
+        onMeetingNote={handleMeetingNote}
         onNewNoteInFolder={handleNewNoteInFolder}
         onImportFile={handleImportFile}
         hasAnyNotes={notes.length > 0}

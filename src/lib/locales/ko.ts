@@ -142,6 +142,11 @@ export const ko: Record<TranslationKey, Entry> = {
   "collab.startSharing": "공유 시작",
 
   "sidebar.newNote": "새 노트",
+  "meetingTemplate.create": "회의 템플릿",
+  "meetingTemplate.title": "회의 노트",
+  "meetingTemplate.agenda": "안건",
+  "meetingTemplate.decisions": "결정 사항",
+  "meetingTemplate.actions": "실행 항목",
   "sidebar.today": "오늘",
   "sidebar.newNoteInFolder": "이 폴더에 노트 추가",
   "sidebar.import": "파일 가져오기",

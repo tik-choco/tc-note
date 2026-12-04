@@ -42,6 +42,7 @@ export function Sidebar(props: {
   onQueryChange: (q: string) => void;
   onNewNote: () => void;
   onToday: () => void;
+  onMeetingNote: () => void;
   onNewNoteInFolder: (folderId: string) => void;
   onImportFile: (file: File) => void;
   hasAnyNotes: boolean;
@@ -92,6 +93,7 @@ export function Sidebar(props: {
     onQueryChange,
     onNewNote,
     onToday,
+    onMeetingNote,
     onNewNoteInFolder,
     onImportFile,
     hasAnyNotes,
@@ -393,6 +395,9 @@ export function Sidebar(props: {
         >
           <div class="note-section-header">
             <h3>{t("sidebar.unfiledSection")}</h3>
+            <button type="button" class="folder-add-btn" onClick={onMeetingNote}>
+              {t("meetingTemplate.create")}
+            </button>
             {/* Primary create action — new notes are unfiled by default, so a
                 quiet "+" here is semantically the right home. Always visible
                 (not hover-gated) so it stays discoverable and tappable. */}
