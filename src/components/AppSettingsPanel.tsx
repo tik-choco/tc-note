@@ -126,7 +126,13 @@ export function AppSettingsPanel({
     setImporting(true);
     try {
       const summary = await applyBackup(result.backup);
-      showToast(t("backup.imported", { count: summary.notesImported }));
+      // Unreadable entries in the file plus notes that failed to save.
+      const skipped = result.notesSkipped + summary.notesSkipped;
+      showToast(
+        skipped > 0
+          ? t("backup.importedWithSkipped", { imported: summary.notesImported, skipped })
+          : t("backup.imported", { count: summary.notesImported }),
+      );
       window.setTimeout(() => window.location.reload(), IMPORT_RELOAD_DELAY_MS);
     } catch (error) {
       console.error("backup import failed", error);

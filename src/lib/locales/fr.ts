@@ -500,6 +500,7 @@ export const fr: Record<TranslationKey, Entry> = {
   "backup.exportFailed": "Échec de l'exportation",
   "backup.importConfirm": (params) => `Importer ${params.count} notes ? La page sera rechargée.`,
   "backup.imported": (params) => `${params.count} notes importées`,
+  "backup.importedWithSkipped": (params) => `${params.imported} importées, ${params.skipped} ignorées`,
   "backup.importFailed": "Échec de l'importation",
   "backup.invalidFile": "Format de fichier non pris en charge",
   "backup.importing": "Importation en cours...",

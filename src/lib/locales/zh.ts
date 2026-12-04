@@ -489,6 +489,7 @@ export const zh: Record<TranslationKey, Entry> = {
   "backup.exportFailed": "导出失败",
   "backup.importConfirm": (params) => `将导入 ${params.count} 篇笔记，页面将重新加载。`,
   "backup.imported": (params) => `已导入 ${params.count} 篇笔记`,
+  "backup.importedWithSkipped": (params) => `已导入 ${params.imported} 篇，跳过 ${params.skipped} 篇`,
   "backup.importFailed": "导入失败",
   "backup.invalidFile": "不支持的文件格式",
   "backup.importing": "正在导入...",

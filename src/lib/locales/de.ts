@@ -498,6 +498,7 @@ export const de: Record<TranslationKey, Entry> = {
   "backup.exportFailed": "Export fehlgeschlagen",
   "backup.importConfirm": (params) => `${params.count} Notizen importieren? Die Seite wird neu geladen.`,
   "backup.imported": (params) => `${params.count} Notizen importiert`,
+  "backup.importedWithSkipped": (params) => `${params.imported} importiert, ${params.skipped} übersprungen`,
   "backup.importFailed": "Import fehlgeschlagen",
   "backup.invalidFile": "Nicht unterstütztes Dateiformat",
   "backup.importing": "Wird importiert...",

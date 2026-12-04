@@ -524,6 +524,26 @@ describe("applyBackup", () => {
     errorSpy.mockRestore();
   });
 
+  it("imports the valid notes of a partly malformed backup and counts every skipped one", async () => {
+    listFolders.mockReturnValue([]);
+    listNotes.mockReturnValue([]);
+    saveNote.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("boom"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const raw = JSON.parse(validBackupJson({ folders: [] }));
+    const valid = { ...raw.notes[0], folderId: null, favorite: false };
+    raw.notes = [valid, { id: "broken", title: "No body" }, null, { ...valid, id: "n2" }];
+
+    const result = parseBackup(JSON.stringify(raw));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.notesSkipped).toBe(2);
+    expect(result.backup.notes.map((n) => n.id)).toEqual(["n1", "n2"]);
+
+    const summary = await applyBackup(result.backup);
+    expect(summary).toEqual({ notesImported: 1, notesSkipped: 1, foldersCreated: 0 });
+    errorSpy.mockRestore();
+  });
+
   it("creates nested folders parent-before-child and files a note into the nested one", async () => {
     listFolders.mockReturnValue([]);
     listNotes.mockReturnValue([]);

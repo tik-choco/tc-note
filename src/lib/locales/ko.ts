@@ -490,6 +490,7 @@ export const ko: Record<TranslationKey, Entry> = {
   "backup.exportFailed": "내보내기에 실패했습니다",
   "backup.importConfirm": (params) => `노트 ${params.count}개를 가져옵니다. 페이지가 다시 로드됩니다.`,
   "backup.imported": (params) => `노트 ${params.count}개를 가져왔습니다`,
+  "backup.importedWithSkipped": (params) => `${params.imported}개 가져옴, ${params.skipped}개 건너뜀`,
   "backup.importFailed": "가져오기에 실패했습니다",
   "backup.invalidFile": "지원하지 않는 파일 형식입니다",
   "backup.importing": "가져오는 중...",

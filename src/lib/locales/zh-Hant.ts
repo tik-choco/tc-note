@@ -486,6 +486,7 @@ export const zhHant: Record<TranslationKey, Entry> = {
   "backup.exportFailed": "匯出失敗",
   "backup.importConfirm": (params) => `將匯入 ${params.count} 篇筆記，頁面將重新載入。`,
   "backup.imported": (params) => `已匯入 ${params.count} 篇筆記`,
+  "backup.importedWithSkipped": (params) => `已匯入 ${params.imported} 篇，跳過 ${params.skipped} 篇`,
   "backup.importFailed": "匯入失敗",
   "backup.invalidFile": "不支援的檔案格式",
   "backup.importing": "正在匯入...",

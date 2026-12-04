@@ -101,7 +101,9 @@ export async function buildBackup(): Promise<NoteBackup> {
 // parseBackup
 // ---------------------------------------------------------------------------
 
-export type ParseBackupResult = { ok: true; backup: NoteBackup } | { ok: false; reason: string };
+export type ParseBackupResult =
+  | { ok: true; backup: NoteBackup; notesSkipped: number }
+  | { ok: false; reason: string };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -145,6 +147,8 @@ function parseBackupNote(raw: unknown, index: number): BackupNote | { error: str
 // a JSON array, a JSON object missing/mistyping every field, ...) this
 // function returns a `{ ok: false, reason }` result instead of throwing, and
 // `reason` is meant to be useful on its own (surfaced to the user or logged).
+// Malformed notes are left out and counted in `notesSkipped`, unless no note
+// at all is usable, in which case the file is rejected.
 export function parseBackup(text: string): ParseBackupResult {
   let data: unknown;
   try {
@@ -181,15 +185,18 @@ export function parseBackup(text: string): ParseBackupResult {
   }
 
   const notes: BackupNote[] = [];
+  const noteErrors: string[] = [];
   for (let i = 0; i < data.notes.length; i++) {
     const parsed = parseBackupNote(data.notes[i], i);
-    if ("error" in parsed) return { ok: false, reason: parsed.error };
-    notes.push(parsed);
+    if ("error" in parsed) noteErrors.push(parsed.error);
+    else notes.push(parsed);
   }
+  if (notes.length === 0 && noteErrors.length > 0) return { ok: false, reason: noteErrors[0] };
 
   return {
     ok: true,
     backup: { schema: BACKUP_SCHEMA, version: BACKUP_VERSION, exportedAt: data.exportedAt, folders, notes },
+    notesSkipped: noteErrors.length,
   };
 }
 

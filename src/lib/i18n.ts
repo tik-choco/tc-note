@@ -754,6 +754,10 @@ const dict = {
     ja: (params) => `${params.count}件のノートを読み込みました`,
     en: (params) => `Imported ${params.count} notes`,
   },
+  "backup.importedWithSkipped": {
+    ja: (params) => `${params.imported}件読み込み、${params.skipped}件スキップしました`,
+    en: (params) => `${params.imported} imported, ${params.skipped} skipped`,
+  },
   "backup.importFailed": { ja: "読み込みに失敗しました", en: "Import failed" },
   "backup.invalidFile": { ja: "対応していないファイル形式です", en: "Unsupported file format" },
   "backup.importing": { ja: "読み込み中...", en: "Importing..." },
