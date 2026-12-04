@@ -78,12 +78,20 @@ function nodes(value: unknown): VNode<any>[] {
   return [node, ...nodes(node.props.children)];
 }
 
-describe("vault convergence regressions", () => {
-  it("starts restoring after the user confirms a device link on a fresh device", async () => {
-    const { AppSettingsPanel } = await import("../../components/AppSettingsPanel");
-    const { vault } = await import("./index");
-    const link = await import("./link");
+describe("fresh-device vault links", () => {
+  let AppSettingsPanel: typeof import("../../components/AppSettingsPanel").AppSettingsPanel;
+  let vault: typeof import("./index").vault;
+  let link: typeof import("./link");
+
+  // The first settings import can be slow when the full suite transforms files concurrently.
+  beforeEach(async () => {
+    ({ AppSettingsPanel } = await import("../../components/AppSettingsPanel"));
+    ({ vault } = await import("./index"));
     controller = vault;
+    link = await import("./link");
+  }, 30_000);
+
+  it("starts restoring after the user confirms a device link on a fresh device", () => {
     expect(vault.getView().mode).toBe("off");
     expect(link.hasPendingVaultLink()).toBe(true);
     expect(window.location.href).toBe("https://example.test/tc-note/?note=n");
@@ -97,7 +105,9 @@ describe("vault convergence regressions", () => {
     // separate device-link confirmation must provide the same behavior.
     expect(vault.getView().mode).toBe("auto");
   });
+});
 
+describe("vault convergence regressions", () => {
   it("can delete an existing note to free quota while the vault is off", async () => {
     const { deleteNote, listNotes } = await import("../mistlib");
     const { createVaultAdapter } = await import("./adapter");
