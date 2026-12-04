@@ -309,6 +309,13 @@ export const es: Record<TranslationKey, Entry> = {
   "editorToolbar.status.saving": "Guardando...",
   "editorToolbar.status.loading": "Cargando...",
   "editorToolbar.status.saved": "Guardado",
+  "storageProtection.offer": "Pide al navegador que proteja tus notas locales del borrado automático.",
+  "storageProtection.protect": "Proteger notas locales",
+  "storageProtection.dismiss": "Descartar",
+  "storageProtection.granted": "El navegador protege tus notas locales del borrado automático.",
+  "storageProtection.denied": "El navegador rechazó la protección. Exporta tus notas para guardar una copia.",
+  "storageProtection.failed": "No se pudo activar la protección. Exporta tus notas para guardar una copia.",
+  "storageProtection.unsupported": "Este navegador no admite la protección. Exporta tus notas para guardar una copia.",
   "editorToolbar.status.saveError": (params) => `Error al guardar: ${params.detail}`,
   "editorToolbar.status.loadError": (params) => `Error al cargar: ${params.detail}`,
 

@@ -469,6 +469,13 @@ const dict = {
   "editorToolbar.status.saving": { ja: "保存中...", en: "Saving..." },
   "editorToolbar.status.loading": { ja: "読み込み中...", en: "Loading..." },
   "editorToolbar.status.saved": { ja: "保存済み", en: "Saved" },
+  "storageProtection.offer": { ja: "ローカルのノートが自動削除されないよう、ブラウザーに保護を求められます。", en: "Ask your browser to protect local notes from automatic removal." },
+  "storageProtection.protect": { ja: "ローカルのノートを保護", en: "Protect local notes" },
+  "storageProtection.dismiss": { ja: "閉じる", en: "Dismiss" },
+  "storageProtection.granted": { ja: "ブラウザーがローカルのノートを自動削除から保護しています。", en: "Your browser is protecting local notes from automatic removal." },
+  "storageProtection.denied": { ja: "ブラウザーがストレージの保護を許可しませんでした。ノートをエクスポートしてバックアップを残せます。", en: "Your browser declined storage protection. Export your notes to keep a backup." },
+  "storageProtection.failed": { ja: "ストレージの保護を有効にできませんでした。ノートをエクスポートしてバックアップを残せます。", en: "Could not enable storage protection. Export your notes to keep a backup." },
+  "storageProtection.unsupported": { ja: "このブラウザーはストレージの保護に対応していません。ノートをエクスポートしてバックアップを残せます。", en: "This browser does not support storage protection. Export your notes to keep a backup." },
   "editorToolbar.status.saveError": {
     ja: (params) => `保存失敗: ${params.detail}`,
     en: (params) => `Save failed: ${params.detail}`,

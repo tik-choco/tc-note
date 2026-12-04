@@ -48,6 +48,7 @@ import { useLlmSettings } from "./hooks/useLlmSettings";
 import { useLlmNet } from "./hooks/useLlmNet";
 import { useAppSettings, useT } from "./hooks/useAppSettings";
 import { Sidebar } from "./components/Sidebar";
+import { StorageProtectionOffer } from "./components/StorageProtectionOffer";
 import { EditorToolbar } from "./components/EditorToolbar";
 import { BlockEditor } from "./components/BlockEditor";
 import { OutlinePanel } from "./components/OutlinePanel";
@@ -882,6 +883,8 @@ export function App() {
           historyOpen={historyOpen}
           onToggleHistory={handleToggleHistory}
         />
+
+        <StorageProtectionOffer hasSaved={session.hasSaved} />
 
         <div class="content-area" onClick={handleCanvasClick}>
           <BlockEditor

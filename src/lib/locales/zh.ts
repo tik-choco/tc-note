@@ -303,6 +303,13 @@ export const zh: Record<TranslationKey, Entry> = {
   "editorToolbar.status.saving": "正在保存...",
   "editorToolbar.status.loading": "正在加载...",
   "editorToolbar.status.saved": "已保存",
+  "storageProtection.offer": "可请求浏览器保护本地笔记，避免它们被自动清除。",
+  "storageProtection.protect": "保护本地笔记",
+  "storageProtection.dismiss": "忽略",
+  "storageProtection.granted": "浏览器正在保护本地笔记，防止它们被自动清除。",
+  "storageProtection.denied": "浏览器拒绝了存储保护请求。您可以导出笔记以保留备份。",
+  "storageProtection.failed": "无法启用存储保护。您可以导出笔记以保留备份。",
+  "storageProtection.unsupported": "此浏览器不支持存储保护。您可以导出笔记以保留备份。",
   "editorToolbar.status.saveError": (params) => `保存失败：${params.detail}`,
   "editorToolbar.status.loadError": (params) => `加载失败：${params.detail}`,
 

@@ -308,6 +308,13 @@ export const de: Record<TranslationKey, Entry> = {
   "editorToolbar.status.saving": "Wird gespeichert...",
   "editorToolbar.status.loading": "Wird geladen...",
   "editorToolbar.status.saved": "Gespeichert",
+  "storageProtection.offer": "Bitte deinen Browser, lokale Notizen vor automatischer Löschung zu schützen.",
+  "storageProtection.protect": "Lokale Notizen schützen",
+  "storageProtection.dismiss": "Schließen",
+  "storageProtection.granted": "Dein Browser schützt lokale Notizen vor automatischer Löschung.",
+  "storageProtection.denied": "Dein Browser hat den Speicherschutz abgelehnt. Exportiere deine Notizen als Sicherung.",
+  "storageProtection.failed": "Der Speicherschutz konnte nicht aktiviert werden. Exportiere deine Notizen als Sicherung.",
+  "storageProtection.unsupported": "Dieser Browser unterstützt keinen Speicherschutz. Exportiere deine Notizen als Sicherung.",
   "editorToolbar.status.saveError": (params) => `Speichern fehlgeschlagen: ${params.detail}`,
   "editorToolbar.status.loadError": (params) => `Laden fehlgeschlagen: ${params.detail}`,
 

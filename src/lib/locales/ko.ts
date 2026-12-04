@@ -304,6 +304,13 @@ export const ko: Record<TranslationKey, Entry> = {
   "editorToolbar.status.saving": "저장 중...",
   "editorToolbar.status.loading": "불러오는 중...",
   "editorToolbar.status.saved": "저장됨",
+  "storageProtection.offer": "로컬 노트가 자동으로 삭제되지 않도록 브라우저에 보호를 요청할 수 있습니다.",
+  "storageProtection.protect": "로컬 노트 보호",
+  "storageProtection.dismiss": "닫기",
+  "storageProtection.granted": "브라우저가 로컬 노트의 자동 삭제를 방지하고 있습니다.",
+  "storageProtection.denied": "브라우저가 저장소 보호를 거부했습니다. 노트를 내보내 백업하세요.",
+  "storageProtection.failed": "저장소 보호를 사용 설정할 수 없습니다. 노트를 내보내 백업하세요.",
+  "storageProtection.unsupported": "이 브라우저는 저장소 보호를 지원하지 않습니다. 노트를 내보내 백업하세요.",
   "editorToolbar.status.saveError": (params) => `저장 실패: ${params.detail}`,
   "editorToolbar.status.loadError": (params) => `불러오기 실패: ${params.detail}`,
 

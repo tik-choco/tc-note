@@ -35,6 +35,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
   // "save-error:<detail>"/"load-error:<detail>". EditorToolbar maps this to a
   // translated string at render time.
   const [status, setStatus] = useState<string>("");
+  const [hasSaved, setHasSaved] = useState(false);
   const saveQueue = useRef(Promise.resolve(true));
   const navigation = useRef(0);
 
@@ -160,6 +161,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
       // lib/noteDocExport.ts) — best-effort and debounced, so it never
       // delays or interferes with the save itself.
       schedulePublishNoteDocIndex();
+      setHasSaved(true);
       setStatus("saved");
       // Auto-dismiss the "saved" indicator so it doesn't linger as visual noise.
       window.clearTimeout(savedIndicatorTimerRef.current);
@@ -278,6 +280,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
     activeBlockIndex,
     setActiveBlockIndex,
     status,
+    hasSaved,
     titleInputRef,
     selectNote,
     startNewNote,
