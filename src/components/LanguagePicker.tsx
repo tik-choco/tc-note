@@ -4,10 +4,9 @@ import { LANGUAGES, type Language } from "../lib/appSettings";
 // Each language is shown in its own name (autonym) so it's recognizable no
 // matter the current UI language — the standard pattern for language pickers,
 // and it avoids an N×N matrix of translated language names.
-const LANGUAGE_LABELS: Record<Language, string> = {
+export const LANGUAGE_LABELS: Record<(typeof LANGUAGES)[number], string> = {
   ja: "日本語",
   en: "English",
-  zh: "中文",
   "zh-CN": "中文（简体）",
   "zh-TW": "中文（繁體）",
   es: "Español",
@@ -27,7 +26,7 @@ export function LanguagePicker({ id }: { id: string }) {
       <select
         id={id}
         class="app-settings-select"
-        value={language}
+        value={language === "zh" ? "zh-CN" : language}
         onChange={(e) => setLanguage(e.currentTarget.value as Language)}
       >
         {LANGUAGES.map((opt) => (

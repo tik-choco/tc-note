@@ -12,7 +12,7 @@ export type Theme = "light" | "dark" | "system";
 export type Language = "ja" | "en" | "zh" | "zh-CN" | "zh-TW" | "es" | "fr" | "de" | "ko" | "pt";
 
 /** All UI languages, in the order shown in the language picker. */
-export const LANGUAGES: Language[] = ["ja", "en", "zh", "zh-CN", "zh-TW", "es", "fr", "de", "ko", "pt"];
+export const LANGUAGES = ["ja", "en", "zh-CN", "zh-TW", "es", "fr", "de", "ko", "pt"] as const satisfies readonly Language[];
 
 export interface AppSettings {
   theme: Theme;
@@ -35,7 +35,7 @@ function isTheme(value: unknown): value is Theme {
 }
 
 function isLanguage(value: unknown): value is Language {
-  return typeof value === "string" && (LANGUAGES as string[]).includes(value);
+  return value === "zh" || LANGUAGES.some(lang => lang === value);
 }
 
 export function isAppSettings(value: unknown): value is AppSettings {

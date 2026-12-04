@@ -5,6 +5,7 @@
 // "collab.peersConnected" below for the pattern.
 import type { Language } from "./appSettings";
 import { zh } from "./locales/zh";
+import { zhHant } from "./locales/zh-Hant";
 import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
@@ -754,22 +755,7 @@ export const translationKeys = Object.keys(dict) as TranslationKey[];
 const overrides: Partial<Record<Language, Partial<Record<TranslationKey, Entry>>>> = {
   zh,
   "zh-CN": zh,
-  "zh-TW": { ...zh,
-    "meetingTemplate.create": "會議範本",
-    "meetingTemplate.title": "會議筆記",
-    "meetingTemplate.agenda": "議程",
-    "meetingTemplate.decisions": "決議",
-    "meetingTemplate.actions": "待辦事項",
-    "folderShare.disableConfirm": "要停止分享這個資料夾嗎？\n\n筆記會移到新的私人房間。如果這是子資料夾，它會移到最上層。知道舊房間的人可以保留已有的副本。日後的編輯不會分享到舊房間。",
-    "folderShare.generateNew": "分享資料夾",
-    "folderShare.explainShared": "這個房間會同步所有筆記，也包含子資料夾。",
-    "folderShare.explainIdle": "分享這個資料夾，即可邀請他人存取其中所有筆記與子資料夾。",
-    "collabButton.explainNote": "請將這則筆記移入資料夾以進行分享。",
-    "folderShare.joinedFolder": "共用資料夾",
-    "folderShare.revokedRoom": "此資料夾邀請已撤銷。",
-    "folderShare.waitForRestore": "請等候資料夾備份檢查與筆記移轉完成。",
-    "folderShare.shortIds": "知道房間 ID 的人都能檢視及編輯。短 ID 很容易被猜到。",
-  },
+  "zh-TW": zhHant,
   es,
   fr,
   de,
