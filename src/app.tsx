@@ -23,7 +23,7 @@ import {
 import { extractOutline } from "./lib/outline";
 import { joinBlocks, splitBlocks } from "./lib/blocks";
 import { collectBibliography } from "./lib/bibtex";
-import { isImeComposing, isNarrowScreen } from "./lib/util";
+import { isImeComposing, isNarrowScreen, isNewNoteShortcut } from "./lib/util";
 import { importDocument } from "./lib/importDocument";
 import { startAutoImport } from "./lib/autoImport";
 import { createNoteInboxActions, noteInboxTopic } from "./lib/noteInbox";
@@ -735,7 +735,7 @@ export function App() {
   // "n" there; ctrl/meta are excluded so AltGr chords don't create notes.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyN") {
+      if (isNewNoteShortcut(e)) {
         e.preventDefault();
         handleNewNoteRef.current();
         return;

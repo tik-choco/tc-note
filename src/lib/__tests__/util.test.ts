@@ -1,5 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { pickFocusAfterUnmount } from "../util";
+import { isNewNoteShortcut, pickFocusAfterUnmount } from "../util";
+
+describe("isNewNoteShortcut", () => {
+  const altN = {
+    key: "n",
+    code: "KeyN",
+    altKey: true,
+    ctrlKey: false,
+    metaKey: false,
+    isComposing: false,
+    keyCode: 0,
+  };
+
+  it.each(["n", "˜", "Dead"])("matches Alt+N when the event key is %s", (key) => {
+    const event = { ...altN, key };
+    expect(isNewNoteShortcut(event)).toBe(true);
+  });
+
+  it.each([
+    { isComposing: true },
+    { keyCode: 229 },
+    { ctrlKey: true },
+    { metaKey: true },
+    { altKey: false },
+    { code: "KeyM" },
+  ])("rejects Alt+N with event overrides %j", (overrides) => {
+    expect(isNewNoteShortcut({ ...altN, ...overrides })).toBe(false);
+  });
+});
 
 // Regression coverage for the focus-restoration bug in LlmSettingsPanel: when
 // the provider edit form (or a deleted provider's own row) unmounts, focus

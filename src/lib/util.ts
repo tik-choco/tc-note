@@ -17,8 +17,14 @@ export function isNarrowScreen(): boolean {
 // Escape/Enter handlers must bail then — those keys belong to the IME, not
 // the app. keyCode 229 covers engines that don't set isComposing on the
 // final keydown of a composition.
-export function isImeComposing(e: KeyboardEvent): boolean {
+export function isImeComposing(e: Pick<KeyboardEvent, "isComposing" | "keyCode">): boolean {
   return e.isComposing || e.keyCode === 229;
+}
+
+export function isNewNoteShortcut(
+  e: Pick<KeyboardEvent, "altKey" | "ctrlKey" | "metaKey" | "code" | "isComposing" | "keyCode">,
+): boolean {
+  return e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyN" && !isImeComposing(e);
 }
 
 // Picks where to restore focus after a per-item element (a row, a form tied
