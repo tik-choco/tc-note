@@ -381,7 +381,7 @@ export const zh: Record<TranslationKey, Entry> = {
   "onboarding.skip": "跳过",
   "onboarding.done": "完成",
   "onboarding.welcome.title": "欢迎使用 TC Note！",
-  "onboarding.welcome.body1": "TC Note 是一款以块为单位编写的 Markdown 笔记应用，支持多人实时协作编辑。",
+  "onboarding.welcome.body1": "第一篇笔记可以从一份简单的清单开始，比如列出今天想做的几件事。",
   "onboarding.welcome.body2": "这个简单的设置将引导你完成可选的 AI（LLM）连接和主要功能导览。两者都可以稍后在设置中随时更改。",
   "onboarding.llm.title": "LLM 连接设置",
   "onboarding.llm.intro": "如果你想在笔记中使用 AI 聊天或 AI 审阅功能，请在此设置。任何兼容 OpenAI 的 API 都可以使用（如 OpenAI、LM Studio、Ollama 等）。之后也可以随时配置，欢迎跳过。",

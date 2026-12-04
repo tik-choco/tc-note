@@ -574,8 +574,8 @@ const dict = {
   "onboarding.done": { ja: "完了", en: "Done" },
   "onboarding.welcome.title": { ja: "TC Note へようこそ！", en: "Welcome to TC Note!" },
   "onboarding.welcome.body1": {
-    ja: "TC Note は、ブロック単位で書けるMarkdownノートアプリです。複数人でのリアルタイム共同編集にも対応しています。",
-    en: "TC Note is a block-based Markdown note app with real-time collaborative editing.",
+    ja: "最初のノートには、たとえば今日やりたいことをリストにして書いてみましょう。",
+    en: "For your first note, try making a short list of things you want to get done today.",
   },
   "onboarding.welcome.body2": {
     ja: "この簡単なセットアップでは、任意のAI（LLM）接続と主な機能のツアーをご案内します。どちらもあとから設定画面でいつでも変更できます。",
