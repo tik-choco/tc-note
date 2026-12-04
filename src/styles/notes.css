@@ -50,6 +50,12 @@
   font-size: 12px;
 }
 
+@media (hover: none) and (pointer: coarse) {
+  .sidebar-empty-hint-shortcut {
+    display: none;
+  }
+}
+
 .note-section {
   display: flex;
   flex-direction: column;

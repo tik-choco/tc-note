@@ -549,8 +549,10 @@ describe("folder vault integration", () => {
     const firstVault = scopes.get(parent.roomId!)!;
     const otherVault = scopes.get(other.roomId!)!;
     const personal = await deriveAutoRoom("tc-vault", CODE);
-    await vi.waitFor(() => expect(scopes.rooms()).toEqual([personal]));
-    expect(realtime.handlers.get(parent.roomId!)!.current()).toMatchObject({ mode: "custom", room: personal, by: "self" });
+    await vi.waitFor(() => {
+      expect(scopes.rooms()).toEqual([personal]);
+      expect(realtime.handlers.get(parent.roomId!)!.current()).toMatchObject({ mode: "custom", room: personal, by: "self" });
+    });
     await saveNote("first", "First", "first body");
     setNoteFolder("first", parent.id);
     await saveNote("other", "Other", "other body");
