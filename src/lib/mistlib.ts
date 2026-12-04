@@ -327,7 +327,7 @@ export async function saveNote(
   // (see noteHistory.ts). Best-effort: a failure here must never break the
   // save itself.
   try {
-    recordVersion(id, cid, markdown.length);
+    recordVersion(id, cid, markdown.length, meta.updatedAt);
   } catch (err) {
     console.warn("mistlib: failed to record version history", err);
   }

@@ -179,10 +179,10 @@ function loadKnownNoteIds(): Set<string> {
  * doesn't grow forever off notes that were deleted before this module
  * existed or through a path that didn't call clearHistory.
  */
-export function recordVersion(noteId: string, cid: string, chars: number): void {
+export function recordVersion(noteId: string, cid: string, chars: number, at?: number): void {
   const map = loadHistoryMap();
   const now = Date.now();
-  const entries = thinHistory(addHistoryEntry(map[noteId] ?? [], cid, chars, now), now);
+  const entries = thinHistory(addHistoryEntry(map[noteId] ?? [], cid, chars, at ?? now), now);
   const next: HistoryMap = { ...map, [noteId]: entries };
   const known = loadKnownNoteIds();
   known.add(noteId); // saveNote() writes the index before calling this, but don't depend on ordering.
