@@ -114,7 +114,7 @@ export const zh: Record<TranslationKey, Entry> = {
   "folderShare.joinSubmit": "使用此房间共享",
   "folderShare.revokedRoom": "此文件夹邀请已撤销。",
   "folderShare.invalidRoomId": "房间 ID 无效",
-  "folderShare.disableConfirm": "要停止共享此文件夹吗？",
+  "folderShare.disableConfirm": "要停止共享此文件夹吗？\n\n笔记将移到新的私人房间。如果这是子文件夹，它将移到顶层。知道旧房间的人可以保留已有的副本。今后的编辑不会共享到旧房间。",
   "folderShare.explainShared": "此房间会同步所有笔记，并包含子文件夹。",
   "folderShare.explainIdle": "共享此文件夹即可邀请其他人访问其中的所有笔记和子文件夹。",
 

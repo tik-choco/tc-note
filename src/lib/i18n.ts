@@ -163,7 +163,10 @@ const dict = {
   "folderShare.joinSubmit": { ja: "このルームで共有", en: "Share with this room" },
   "folderShare.revokedRoom": { ja: "このフォルダーの招待は取り消されています。", en: "This folder invite has been revoked." },
   "folderShare.invalidRoomId": { ja: "ルームIDが正しくありません", en: "The room ID is invalid" },
-  "folderShare.disableConfirm": { ja: "このフォルダの共有を解除しますか？", en: "Stop sharing this folder?" },
+  "folderShare.disableConfirm": {
+    ja: "このフォルダの共有を解除しますか？\n\nノートは新しい非公開のルームに引き継がれます。子フォルダの場合は最上位に移動します。以前のルームを知っている人は、すでに持っているコピーを保持できます。今後の編集は以前のルームには共有されません。",
+    en: "Stop sharing this folder?\n\nYour notes will move to a new private room. If this is a subfolder, it will move to the top level. People who knew the old room can keep any copies they already have. Future edits won’t be shared with the old room.",
+  },
   "folderShare.explainShared": { ja: "このルームではフォルダ内の全ノートと子フォルダを同期します。", en: "The room syncs every note and includes child folders." },
   "folderShare.explainIdle": { ja: "共有すると、このフォルダの全ノートと子フォルダに他の人を招待できます。", en: "Share this folder to invite others to all its notes and child folders." },
 
@@ -757,7 +760,7 @@ const overrides: Partial<Record<Language, Partial<Record<TranslationKey, Entry>>
     "meetingTemplate.agenda": "議程",
     "meetingTemplate.decisions": "決議",
     "meetingTemplate.actions": "待辦事項",
-    "folderShare.disableConfirm": "要停止分享這個資料夾嗎？",
+    "folderShare.disableConfirm": "要停止分享這個資料夾嗎？\n\n筆記會移到新的私人房間。如果這是子資料夾，它會移到最上層。知道舊房間的人可以保留已有的副本。日後的編輯不會分享到舊房間。",
     "folderShare.generateNew": "分享資料夾",
     "folderShare.explainShared": "這個房間會同步所有筆記，也包含子資料夾。",
     "folderShare.explainIdle": "分享這個資料夾，即可邀請他人存取其中所有筆記與子資料夾。",
