@@ -29,6 +29,16 @@ export function markOnboardingDone(): void {
   }
 }
 
+/**
+ * Finish the wizard. When `createFirstNote` is given (first run, no notes
+ * yet), it runs right after the done-flag is persisted so the user lands in a
+ * fresh note instead of an empty screen with a second call to action.
+ */
+export function completeOnboarding(createFirstNote?: () => void): void {
+  markOnboardingDone();
+  createFirstNote?.();
+}
+
 /** True if `tc-note:index` holds at least one note (mistlib.ts's NoteMeta[] shape). */
 function hasExistingNotes(): boolean {
   try {

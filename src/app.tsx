@@ -60,7 +60,7 @@ import { ShortcutsModal } from "./components/ShortcutsModal";
 import { OnboardingOverlay } from "./components/OnboardingOverlay";
 import { AiQueueIndicator } from "./components/AiQueueIndicator";
 import {
-  markOnboardingDone,
+  completeOnboarding,
   shouldShowOnboarding,
   subscribeOnboardingRequests,
 } from "./lib/onboarding";
@@ -122,8 +122,15 @@ export function App() {
   // Closing at any step counts as done — the wizard must never reappear
   // uninvited once dismissed.
   function closeOnboarding() {
-    markOnboardingDone();
     setOnboardingOpen(false);
+    completeOnboarding();
+  }
+
+  // First run with no notes: the welcome button drops the user straight
+  // into a new note (title field focused) rather than the empty-state CTA.
+  function finishOnboardingWithFirstNote() {
+    setOnboardingOpen(false);
+    completeOnboarding(handleNewNote);
   }
 
   // The chat, review, and history panels all dock to the same right-edge
@@ -963,7 +970,12 @@ export function App() {
         />
       )}
 
-      {onboardingOpen && <OnboardingOverlay onClose={closeOnboarding} />}
+      {onboardingOpen && (
+        <OnboardingOverlay
+          onClose={closeOnboarding}
+          onCreateFirstNote={notes.length === 0 ? finishOnboardingWithFirstNote : undefined}
+        />
+      )}
     </div>
   );
 }

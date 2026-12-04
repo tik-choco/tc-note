@@ -1,11 +1,32 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import type { VNode } from "preact";
+import { OnboardingOverlay } from "../../components/OnboardingOverlay";
 import {
+  completeOnboarding,
   isOnboardingDone,
   markOnboardingDone,
   shouldShowOnboarding,
   subscribeOnboardingRequests,
   requestOnboarding,
 } from "../onboarding";
+
+vi.mock("preact/hooks", () => ({
+  useState: (initial: unknown) => [typeof initial === "function" ? initial() : initial, vi.fn()],
+  useRef: (initial: unknown) => ({ current: initial }),
+  useEffect: vi.fn(),
+}));
+vi.mock("../../hooks/useAppSettings", () => ({
+  useAppSettings: () => ({ language: "en" }),
+  useT: () => (key: string) => key,
+}));
+vi.mock("../llm", () => ({ requestTaskChat: vi.fn() }));
+
+function nodes(value: unknown): VNode<any>[] {
+  if (Array.isArray(value)) return value.flatMap(nodes);
+  if (value === null || typeof value !== "object" || !("props" in value)) return [];
+  const node = value as VNode<any>;
+  return [node, ...nodes(node.props.children)];
+}
 
 const DONE_KEY = "tc-note:onboarding-done";
 const NOTE_INDEX_KEY = "tc-note:index";
@@ -85,6 +106,33 @@ describe("isOnboardingDone / markOnboardingDone", () => {
 
   it("becomes true after markOnboardingDone", () => {
     markOnboardingDone();
+    expect(isOnboardingDone()).toBe(true);
+  });
+});
+
+describe("completeOnboarding", () => {
+  it("marks onboarding done before Get started creates the first note, exactly once", () => {
+    const createNote = vi.fn(() => {
+      // The done flag must already be persisted when the note is created.
+      expect(isOnboardingDone()).toBe(true);
+    });
+    const onClose = vi.fn();
+    const overlay = OnboardingOverlay({
+      onClose,
+      onCreateFirstNote: () => completeOnboarding(createNote),
+    });
+    const start = nodes(overlay).find((node) =>
+      node.type === "button" && node.props.children[0] === "onboarding.start",
+    );
+    expect(start).toBeDefined();
+    start!.props.onClick();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(createNote).toHaveBeenCalledTimes(1);
+    expect(shouldShowOnboarding()).toBe(false);
+  });
+
+  it("just marks onboarding done when no create callback is given", () => {
+    completeOnboarding();
     expect(isOnboardingDone()).toBe(true);
   });
 });

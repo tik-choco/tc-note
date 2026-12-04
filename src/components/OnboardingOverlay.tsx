@@ -12,7 +12,7 @@ import "../styles/onboarding.css";
 
 // First-run wizard shown by app.tsx as a centered modal overlay: welcome ->
 // (optional) LLM connection -> feature tour. Every step is skippable, and
-// every exit path (X, Escape, backdrop, the final 完了 button) just calls
+// dismissal (X, Escape, backdrop, the final 完了 button) calls
 // `props.onClose()` — this component never touches the "have we shown this
 // before" flag itself; that's owned by the caller (see src/lib/onboarding.ts)
 // so the settings screen can re-open this wizard at any time.
@@ -58,8 +58,11 @@ function inputValue(event: Event): string {
   return (event.target as HTMLInputElement).value;
 }
 
-export function OnboardingOverlay(props: { onClose: () => void }) {
-  const { onClose } = props;
+export function OnboardingOverlay(props: {
+  onClose: () => void;
+  onCreateFirstNote?: () => void;
+}) {
+  const { onClose, onCreateFirstNote } = props;
   const t = useT();
   const { language } = useAppSettings();
   const mistaiMessages = language === "ja" ? MESSAGES_JA : MESSAGES_EN;
@@ -152,7 +155,7 @@ export function OnboardingOverlay(props: { onClose: () => void }) {
             </div>
             <h2 class="ob-title">{t("onboarding.welcome.title")}</h2>
             <p class="ob-text">{t("onboarding.welcome.body1")}</p>
-            <p class="ob-text">{t("onboarding.welcome.body2")}</p>
+            {!onCreateFirstNote && <p class="ob-text">{t("onboarding.welcome.body2")}</p>}
           </div>
         )}
 
@@ -249,7 +252,7 @@ export function OnboardingOverlay(props: { onClose: () => void }) {
 
         <footer class="ob-footer">
           <div class="ob-dots" aria-hidden="true">
-            {Array.from({ length: STEP_COUNT }, (_, i) => (
+            {!(step === 0 && onCreateFirstNote) && Array.from({ length: STEP_COUNT }, (_, i) => (
               <span key={i} class={"ob-dot" + (i === step ? " is-active" : "")} />
             ))}
           </div>
@@ -261,7 +264,7 @@ export function OnboardingOverlay(props: { onClose: () => void }) {
               </button>
             )}
             {step === 0 && (
-              <button class="ob-btn ob-btn-accent" type="button" onClick={() => setStep(1)}>
+              <button class="ob-btn ob-btn-accent" type="button" onClick={onCreateFirstNote ?? (() => setStep(1))}>
                 {t("onboarding.start")}
                 <Icon name="chevron-right" size={16} />
               </button>
