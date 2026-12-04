@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import { loadNote, type Folder, type NoteMeta } from "../lib/mistlib";
 import { searchNotes, type HighlightSegment } from "../lib/globalSearch";
@@ -25,11 +25,15 @@ export function GlobalSearchModal(props: {
   const t = useT();
   const modalRef = useModalA11y(onClose);
   const overlayDismiss = useOverlayDismiss(onClose);
+  const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
 
   // null while the one-time body load is in flight; a full id -> body map once
   // ready (per-note failures resolve to "").
-  const [bodies, setBodies] = useState<Record<string, string> | null>(null);
+  const [bodyCache, setBodyCache] = useState<{
+    notes: NoteMeta[];
+    bodies: Record<string, string>;
+  } | null>(null);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -45,7 +49,7 @@ export function GlobalSearchModal(props: {
           .catch(() => [n.id, ""] as const),
       ),
     ).then((entries) => {
-      if (!cancelled) setBodies(Object.fromEntries(entries));
+      if (!cancelled) setBodyCache({ notes, bodies: Object.fromEntries(entries) });
     });
     return () => {
       cancelled = true;
@@ -60,13 +64,16 @@ export function GlobalSearchModal(props: {
   }, [query, titleOnly]);
 
   const searchQuery = titleOnly ? query : debouncedQuery;
+  const bodies = bodyCache?.notes === notes ? bodyCache.bodies : null;
+  const loading = !titleOnly && (bodies === null || searchQuery !== query);
   const results = useMemo(
-    () => searchNotes(notes, titleOnly ? {} : bodies ?? {}, searchQuery, RESULT_LIMIT),
-    [notes, bodies, searchQuery, titleOnly],
+    () => loading ? [] : searchNotes(notes, titleOnly ? {} : bodies ?? {}, searchQuery, RESULT_LIMIT),
+    [notes, bodies, searchQuery, titleOnly, loading],
   );
+  const hasResults = results.length > 0;
 
   // Reset the highlight to the top whenever the result set changes.
-  useEffect(() => {
+  useLayoutEffect(() => {
     setSelectedIndex(0);
   }, [results]);
 
@@ -74,26 +81,29 @@ export function GlobalSearchModal(props: {
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-index="${selectedIndex}"]`);
     el?.scrollIntoView({ block: "nearest" });
-  }, [selectedIndex]);
+  }, [results, selectedIndex]);
 
-  const loading = !titleOnly && bodies === null;
   const titleKey = titleOnly ? "wiki.quickSwitcher" : "globalSearch.title";
   const hasQuery = searchQuery.trim().length > 0;
+
+  function openResult(index: number) {
+    const result = results[index];
+    if (result && inputRef.current?.value === searchQuery) onOpenNote(result.note.id);
+  }
 
   function handleInputKeyDown(e: JSX.TargetedKeyboardEvent<HTMLInputElement>) {
     // Never navigate/commit mid-IME-composition — that's the user picking a
     // conversion candidate, not choosing a result.
-    if (isImeComposing(e)) return;
+    if (isImeComposing(e) || !hasResults || e.currentTarget.value !== searchQuery) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setSelectedIndex((i) => (results.length ? (i + 1) % results.length : 0));
+      setSelectedIndex((i) => (i + 1) % results.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setSelectedIndex((i) => (results.length ? (i - 1 + results.length) % results.length : 0));
+      setSelectedIndex((i) => (i - 1 + results.length) % results.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const result = results[selectedIndex];
-      if (result) onOpenNote(result.note.id);
+      openResult(selectedIndex);
     }
   }
 
@@ -104,7 +114,7 @@ export function GlobalSearchModal(props: {
   }
 
   const activeOptionId =
-    results.length > 0 ? `global-search-option-${selectedIndex}` : undefined;
+    results[selectedIndex] ? `global-search-option-${selectedIndex}` : undefined;
 
   return (
     <div class="global-search-overlay" {...overlayDismiss}>
@@ -119,15 +129,16 @@ export function GlobalSearchModal(props: {
         <div class="global-search-input-row">
           <Icon name="search" class="global-search-input-icon" />
           <input
+            ref={inputRef}
             type="text"
             class="global-search-input"
             role="combobox"
-            aria-expanded="true"
-            aria-controls="global-search-listbox"
+            aria-expanded={hasResults}
+            aria-controls={hasResults ? "global-search-listbox" : undefined}
             aria-activedescendant={activeOptionId}
             aria-autocomplete="list"
             aria-label={t(titleOnly ? "wiki.titlePlaceholder" : "globalSearch.ariaLabel")}
-            aria-describedby={titleOnly ? undefined : "global-search-hint"}
+            aria-describedby={!titleOnly && hasResults ? "global-search-hint" : undefined}
             placeholder={t(titleOnly ? "wiki.titlePlaceholder" : "globalSearch.placeholder")}
             value={query}
             onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
@@ -136,7 +147,7 @@ export function GlobalSearchModal(props: {
             spellcheck={false}
           />
         </div>
-        {!titleOnly && <span id="global-search-hint" class="global-search-sr-only">
+        {!titleOnly && hasResults && <span id="global-search-hint" class="global-search-sr-only">
           {t("globalSearch.hint")}
         </span>}
 
@@ -175,7 +186,7 @@ export function GlobalSearchModal(props: {
                         aria-label={`${t("globalSearch.openAriaLabel")}: ${result.note.title || t("pageTitle.placeholder")}`}
                         data-index={i}
                         onMouseMove={() => setSelectedIndex(i)}
-                        onClick={() => onOpenNote(result.note.id)}
+                        onClick={() => openResult(i)}
                       >
                         <div class="global-search-result-head">
                           <span class="global-search-result-title">
@@ -205,15 +216,19 @@ export function GlobalSearchModal(props: {
         </div>
 
         <div class="global-search-footer">
-          <span class="global-search-footer-hint">
-            <kbd class="global-search-kbd">↑</kbd>
-            <kbd class="global-search-kbd">↓</kbd>
-            {t("globalSearch.footerNavigate")}
-          </span>
-          <span class="global-search-footer-hint">
-            <kbd class="global-search-kbd">↵</kbd>
-            {t("globalSearch.footerOpen")}
-          </span>
+          {hasResults && (
+            <>
+              <span class="global-search-footer-hint">
+                <kbd class="global-search-kbd">↑</kbd>
+                <kbd class="global-search-kbd">↓</kbd>
+                {t("globalSearch.footerNavigate")}
+              </span>
+              <span class="global-search-footer-hint">
+                <kbd class="global-search-kbd">↵</kbd>
+                {t("globalSearch.footerOpen")}
+              </span>
+            </>
+          )}
           <span class="global-search-footer-hint">
             <kbd class="global-search-kbd">Esc</kbd>
             {t("globalSearch.footerClose")}
