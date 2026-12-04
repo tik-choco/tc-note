@@ -13,6 +13,7 @@ export function EditorToolbar(props: {
   onToggleSidebar: () => void;
   activeMeta: NoteMeta | undefined;
   status: string;
+  onRetrySave: () => void;
   onToggleFavorite: (id: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) => void;
   activeId: string;
   collabStatus: CollabStatus;
@@ -61,21 +62,22 @@ export function EditorToolbar(props: {
 
   const isSaving = status === "saving" || status === "loading";
   const isSaved = status === "saved";
-  const isError = status.startsWith("save-error:") || status.startsWith("load-error:");
+  const isSaveError = status.startsWith("save-error:");
+  const isError = isSaveError || status.startsWith("load-error:");
 
   const sidebarLabel = t(sidebarOpen ? "editorToolbar.toggleSidebar.hide" : "editorToolbar.toggleSidebar.show");
 
   let displayStatus = "";
   if (status === "saving") displayStatus = t("editorToolbar.status.saving");
   else if (status === "loading") displayStatus = t("editorToolbar.status.loading");
-  else if (status.startsWith("save-error:")) {
-    displayStatus = t("editorToolbar.status.saveError", { detail: status.slice("save-error:".length) });
+  else if (isSaveError) {
+    displayStatus = t("editorToolbar.status.saveRetryMessage");
   } else if (status.startsWith("load-error:")) {
     displayStatus = t("editorToolbar.status.loadError", { detail: status.slice("load-error:".length) });
   }
 
   return (
-    <div class="toolbar">
+    <div class={isSaveError ? "toolbar toolbar--save-error" : "toolbar"}>
       <button
         type="button"
         class="icon-btn"
@@ -117,17 +119,24 @@ export function EditorToolbar(props: {
       >
         <Icon name={activeMeta?.favorite ? "star" : "star-outline"} />
       </button>
-      {/* Single live region so screen readers announce save-state changes —
-          a nested role="alert" would double-announce the error. */}
-      <span role="status" aria-live="polite">
-        {isSaving && <span class="status">{displayStatus}</span>}
-        {isError && <span class="status status--error">{displayStatus}</span>}
-        {isSaved && (
-          <span class="status status--ok" title={t("editorToolbar.status.saved")} aria-label={t("editorToolbar.status.saved")}>
-            <Icon name="check" size={15} />
-          </span>
+      <div class={isSaveError ? "toolbar-save-error" : undefined}>
+        {/* Single live region so screen readers announce save-state changes —
+            a nested role="alert" would double-announce the error. */}
+        <span role="status" aria-live="polite">
+          {isSaving && <span class="status">{displayStatus}</span>}
+          {isError && <span class="status status--error">{displayStatus}</span>}
+          {isSaved && (
+            <span class="status status--ok" title={t("editorToolbar.status.saved")} aria-label={t("editorToolbar.status.saved")}>
+              <Icon name="check" size={15} />
+            </span>
+          )}
+        </span>
+        {isSaveError && (
+          <button type="button" onClick={props.onRetrySave}>
+            {t("editorToolbar.retrySave")}
+          </button>
         )}
-      </span>
+      </div>
       <div class="toolbar-divider" />
       <button
         type="button"

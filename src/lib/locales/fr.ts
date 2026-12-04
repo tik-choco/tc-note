@@ -318,6 +318,8 @@ export const fr: Record<TranslationKey, Entry> = {
   "storageProtection.denied": "Le navigateur a refusé la protection du stockage. Exportez vos notes pour en garder une copie.",
   "storageProtection.failed": "La protection du stockage n’a pas pu être activée. Exportez vos notes pour en garder une copie.",
   "storageProtection.unsupported": "Ce navigateur ne prend pas en charge la protection du stockage. Exportez vos notes pour en garder une copie.",
+  "editorToolbar.status.saveRetryMessage": "Impossible d’enregistrer. Vos modifications sont toujours dans l’éditeur. Sélectionnez « Réessayer » pour les enregistrer.",
+  "editorToolbar.retrySave": "Réessayer",
   "editorToolbar.status.saveError": (params) => `Échec de l'enregistrement : ${params.detail}`,
   "editorToolbar.status.loadError": (params) => `Échec du chargement : ${params.detail}`,
 

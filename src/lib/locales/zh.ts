@@ -311,6 +311,8 @@ export const zh: Record<TranslationKey, Entry> = {
   "storageProtection.denied": "浏览器拒绝了存储保护请求。您可以导出笔记以保留备份。",
   "storageProtection.failed": "无法启用存储保护。您可以导出笔记以保留备份。",
   "storageProtection.unsupported": "此浏览器不支持存储保护。您可以导出笔记以保留备份。",
+  "editorToolbar.status.saveRetryMessage": "保存失败。你的修改仍在编辑器中。请选择“重试”再次保存。",
+  "editorToolbar.retrySave": "重试",
   "editorToolbar.status.saveError": (params) => `保存失败：${params.detail}`,
   "editorToolbar.status.loadError": (params) => `加载失败：${params.detail}`,
 

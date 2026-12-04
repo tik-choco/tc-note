@@ -117,6 +117,11 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
     return next;
   }
 
+  function retrySave() {
+    window.clearTimeout(saveTimerRef.current);
+    void flushSave(currentRef.current.activeId);
+  }
+
   async function saveCurrent(id: string): Promise<boolean> {
     const { activeId: currentId, title: t, content: c } = currentRef.current;
     if (currentId !== id) return true;
@@ -134,7 +139,6 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
       const rename = previous && canRewriteTitle(index, id, previous.title, effectiveTitle);
       const markdown = rename ? rewriteWikiLinks(c, previous.title, effectiveTitle) : c;
       await saveNote(id, effectiveTitle, markdown);
-      savedRef.current = { id, title: t, content: markdown };
       if (rename) {
         const current = currentRef.current;
         const updated = rewriteWikiLinks(current.content, previous.title, effectiveTitle);
@@ -156,6 +160,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
         setNoteFolder(id, pending.folderId);
         pendingFolderRef.current = null;
       }
+      savedRef.current = { id, title: t, content: markdown };
       setNotes(listNotes());
       // Mirrors this note into tc-storage's view of the world (see
       // lib/noteDocExport.ts) — best-effort and debounced, so it never
@@ -280,6 +285,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
     activeBlockIndex,
     setActiveBlockIndex,
     status,
+    retrySave,
     hasSaved,
     titleInputRef,
     selectNote,

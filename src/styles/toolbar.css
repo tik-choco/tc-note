@@ -12,6 +12,26 @@
   z-index: 10;
 }
 
+.toolbar--save-error {
+  flex-wrap: wrap;
+}
+
+.toolbar-save-error {
+  order: 1;
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.toolbar-save-error .status {
+  white-space: normal;
+}
+
+.toolbar-save-error button {
+  flex-shrink: 0;
+}
+
 .spacer {
   flex: 1;
 }

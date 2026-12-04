@@ -312,6 +312,8 @@ export const ko: Record<TranslationKey, Entry> = {
   "storageProtection.denied": "브라우저가 저장소 보호를 거부했습니다. 노트를 내보내 백업하세요.",
   "storageProtection.failed": "저장소 보호를 사용 설정할 수 없습니다. 노트를 내보내 백업하세요.",
   "storageProtection.unsupported": "이 브라우저는 저장소 보호를 지원하지 않습니다. 노트를 내보내 백업하세요.",
+  "editorToolbar.status.saveRetryMessage": "저장하지 못했습니다. 편집 내용은 편집기에 남아 있습니다. 다시 저장하려면 ‘다시 시도’를 선택하세요.",
+  "editorToolbar.retrySave": "다시 시도",
   "editorToolbar.status.saveError": (params) => `저장 실패: ${params.detail}`,
   "editorToolbar.status.loadError": (params) => `불러오기 실패: ${params.detail}`,
 

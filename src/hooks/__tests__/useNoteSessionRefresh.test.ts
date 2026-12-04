@@ -151,6 +151,27 @@ it("saves the first block as a new note and shows its updated status", async () 
   expect(displayedStatus().props.children[0].props.children).toMatch(/^Updated/);
 });
 
+it("retries the active note immediately using the latest edits", async () => {
+  const session = await openNote();
+  persistence.saveNote.mockRejectedValueOnce(new Error("disk full"));
+  session.setContent("first draft");
+  renderSession();
+  await vi.advanceTimersByTimeAsync(800);
+
+  const failed = renderSession();
+  expect(failed.status).toBe("save-error:Error: disk full");
+  expect(failed.content).toBe("first draft");
+
+  failed.setContent("revised draft");
+  renderSession().retrySave();
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(persistence.saveNote).toHaveBeenNthCalledWith(2, "n", "Title", "revised draft");
+  expect(renderSession().status).toBe("saved");
+  await vi.advanceTimersByTimeAsync(800);
+  expect(persistence.saveNote).toHaveBeenCalledTimes(2);
+});
+
 describe("note session refresh", () => {
   it("refreshes a clean open note after a vault restore without autosaving it", async () => {
     await openNote();

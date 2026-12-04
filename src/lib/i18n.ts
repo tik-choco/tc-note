@@ -481,6 +481,8 @@ const dict = {
   "storageProtection.denied": { ja: "ブラウザーがストレージの保護を許可しませんでした。ノートをエクスポートしてバックアップを残せます。", en: "Your browser declined storage protection. Export your notes to keep a backup." },
   "storageProtection.failed": { ja: "ストレージの保護を有効にできませんでした。ノートをエクスポートしてバックアップを残せます。", en: "Could not enable storage protection. Export your notes to keep a backup." },
   "storageProtection.unsupported": { ja: "このブラウザーはストレージの保護に対応していません。ノートをエクスポートしてバックアップを残せます。", en: "This browser does not support storage protection. Export your notes to keep a backup." },
+  "editorToolbar.status.saveRetryMessage": { ja: "保存できませんでした。編集内容はエディターに残っています。「再試行」を選んで保存し直してください。", en: "Couldn’t save. Your edits are still in the editor. Select Retry to save again." },
+  "editorToolbar.retrySave": { ja: "再試行", en: "Retry" },
   "editorToolbar.status.saveError": {
     ja: (params) => `保存失敗: ${params.detail}`,
     en: (params) => `Save failed: ${params.detail}`,

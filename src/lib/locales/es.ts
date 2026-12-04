@@ -317,6 +317,8 @@ export const es: Record<TranslationKey, Entry> = {
   "storageProtection.denied": "El navegador rechazó la protección. Exporta tus notas para guardar una copia.",
   "storageProtection.failed": "No se pudo activar la protección. Exporta tus notas para guardar una copia.",
   "storageProtection.unsupported": "Este navegador no admite la protección. Exporta tus notas para guardar una copia.",
+  "editorToolbar.status.saveRetryMessage": "No se pudo guardar. Tus cambios siguen en el editor. Selecciona «Reintentar» para guardarlos.",
+  "editorToolbar.retrySave": "Reintentar",
   "editorToolbar.status.saveError": (params) => `Error al guardar: ${params.detail}`,
   "editorToolbar.status.loadError": (params) => `Error al cargar: ${params.detail}`,
 

@@ -92,7 +92,11 @@ describe("note tools", () => {
   });
 
   it("creates new notes through save, history, and change notification without overwriting", async () => {
+    // Pin the clock so the note's timestamp and its history entry match;
+    // otherwise a millisecond tick between them rebases the note later.
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now());
     await saveNote("old", "Same title", "Original");
+    now.mockRestore();
     const old = listNotes().find(note => note.id === "old");
     const changes = vi.fn();
     const unsubscribe = subscribeNoteChanges(changes);

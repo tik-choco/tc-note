@@ -865,6 +865,7 @@ export function App() {
           onQuickSwitch={() => setSearchMode("title")}
           activeMeta={activeMeta}
           status={session.status}
+          onRetrySave={session.retrySave}
           onToggleFavorite={handleToggleFavorite}
           activeId={activeId}
           collabStatus={activeFolder?.shared ? collab.status : "idle"}

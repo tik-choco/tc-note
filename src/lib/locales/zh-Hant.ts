@@ -308,6 +308,8 @@ export const zhHant: Record<TranslationKey, Entry> = {
   "storageProtection.denied": "瀏覽器拒絕了存儲保護請求。您可以匯出筆記以保留備份。",
   "storageProtection.failed": "無法啓用存儲保護。您可以匯出筆記以保留備份。",
   "storageProtection.unsupported": "此瀏覽器不支援存儲保護。您可以匯出筆記以保留備份。",
+  "editorToolbar.status.saveRetryMessage": "儲存失敗。你的修改仍在編輯器中。請選擇「重試」再次儲存。",
+  "editorToolbar.retrySave": "重試",
   "editorToolbar.status.saveError": (params) => `儲存失敗：${params.detail}`,
   "editorToolbar.status.loadError": (params) => `載入失敗：${params.detail}`,
 

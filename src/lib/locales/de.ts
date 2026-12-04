@@ -316,6 +316,8 @@ export const de: Record<TranslationKey, Entry> = {
   "storageProtection.denied": "Dein Browser hat den Speicherschutz abgelehnt. Exportiere deine Notizen als Sicherung.",
   "storageProtection.failed": "Der Speicherschutz konnte nicht aktiviert werden. Exportiere deine Notizen als Sicherung.",
   "storageProtection.unsupported": "Dieser Browser unterstützt keinen Speicherschutz. Exportiere deine Notizen als Sicherung.",
+  "editorToolbar.status.saveRetryMessage": "Speichern fehlgeschlagen. Deine Änderungen sind noch im Editor. Wähle „Erneut versuchen“, um sie zu speichern.",
+  "editorToolbar.retrySave": "Erneut versuchen",
   "editorToolbar.status.saveError": (params) => `Speichern fehlgeschlagen: ${params.detail}`,
   "editorToolbar.status.loadError": (params) => `Laden fehlgeschlagen: ${params.detail}`,
 

@@ -40,6 +40,7 @@ type Element = VNode<{
   "aria-hidden"?: boolean | string;
   "aria-label"?: string;
   title?: string;
+  onClick?: () => void;
 }>;
 
 function isElement(node: unknown): node is Element {
@@ -57,8 +58,8 @@ function childText(node: unknown): string {
 
 // Check the rendered Preact tree in the Node test environment. Icon-only
 // controls must have explicit names, even if their tooltip could supply one.
-function checkButtons(tree: unknown, count: number) {
-  const labels: string[] = [];
+function namedButtons(tree: unknown, count: number) {
+  const buttons: { name: string; onClick?: () => void }[] = [];
 
   function visit(node: unknown) {
     if (Array.isArray(node)) {
@@ -73,7 +74,7 @@ function checkButtons(tree: unknown, count: number) {
           const label = node.props["aria-label"];
           expect((label ?? childText(node.props.children)).trim()).not.toBe("");
           if (label) expect(node.props.title?.trim()).not.toBeFalsy();
-          labels.push(label ?? childText(node.props.children));
+          buttons.push({ name: label ?? childText(node.props.children), onClick: node.props.onClick });
         }
         visit(node.props.children);
       }
@@ -81,14 +82,44 @@ function checkButtons(tree: unknown, count: number) {
   }
 
   visit(tree);
-  expect(labels).toHaveLength(count);
-  return labels;
+  expect(buttons).toHaveLength(count);
+  return buttons;
+}
+
+function checkButtons(tree: unknown, count: number) {
+  return namedButtons(tree, count).map(({ name }) => name);
 }
 
 const noop = () => {};
 const user = { name: "Editor", color: "#123456" };
 const join = async () => null;
 const folder = { id: "folder", name: "Notes", parentId: null };
+
+const toolbarProps = {
+  sidebarOpen: false, onToggleSidebar: noop, onQuickSwitch: noop, activeMeta: undefined,
+  onRetrySave: noop, onToggleFavorite: noop, activeId: "note", collabStatus: "idle",
+  collabRoomId: null, collabRoomSource: null, collabPeers: [], collabUser: user,
+  onCollabShare: noop, onCollabLeave: noop, onCollabJoinById: join, onCollabUpdateUser: noop,
+  onOpenSettings: noop, chatOpen: false, onToggleChat: noop, reviewOpen: false,
+  onToggleReview: noop, historyOpen: false, onToggleHistory: noop,
+} satisfies Omit<Parameters<typeof EditorToolbar>[0], "status">;
+
+it("offers an accessible Retry action when saving fails", () => {
+  language = "en";
+  const onRetrySave = vi.fn();
+  const tree = EditorToolbar({ ...toolbarProps, status: "save-error:disk full", onRetrySave });
+  expect(childText(tree)).toContain("Your edits are still in the editor.");
+  const retry = namedButtons(tree, 10).find(({ name }) => name === "Retry");
+  expect(retry).toBeDefined();
+  retry?.onClick?.();
+  expect(onRetrySave).toHaveBeenCalledTimes(1);
+});
+
+it("does not offer a save retry for a load error", () => {
+  language = "en";
+  const tree = EditorToolbar({ ...toolbarProps, status: "load-error:unavailable" });
+  expect(checkButtons(tree, 9)).not.toContain("Retry");
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -99,14 +130,7 @@ describe.each(["ja", "en", "zh"] as const)("button names in %s", (locale) => {
 
   it.each([true, false])("names every toolbar button with sidebar open = %s", (sidebarOpen) => {
     language = locale;
-    const labels = checkButtons(EditorToolbar({
-      sidebarOpen, onToggleSidebar: noop, onQuickSwitch: noop, activeMeta: undefined, status: "saved",
-      onToggleFavorite: noop, activeId: "note", collabStatus: "idle",
-      collabRoomId: null, collabRoomSource: null, collabPeers: [], collabUser: user,
-      onCollabShare: noop, onCollabLeave: noop, onCollabJoinById: join, onCollabUpdateUser: noop,
-      onOpenSettings: noop, chatOpen: false, onToggleChat: noop, reviewOpen: false,
-      onToggleReview: noop, historyOpen: false, onToggleHistory: noop,
-    }), 9);
+    const labels = checkButtons(EditorToolbar({ ...toolbarProps, sidebarOpen, status: "saved" }), 9);
     expect(labels).toContain(t("wiki.quickSwitcher"));
     expect(labels[0]).toBe(t(sidebarOpen ? "editorToolbar.toggleSidebar.hide" : "editorToolbar.toggleSidebar.show"));
   });
