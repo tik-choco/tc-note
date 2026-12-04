@@ -346,8 +346,19 @@ export const zhHant: Record<TranslationKey, Entry> = {
   "translatePopover.unavailable": "無法翻譯",
   "translatePopover.error": "翻譯失敗",
   "translatePopover.listen": "朗讀",
-  // --- note-article share (tc-chat handoff via the shared bus) ---
-  // --- end note-article share ---
+  "meetingShare.title": "確認分享至 Chat",
+  "meetingShare.scope": "分享範圍",
+  "meetingShare.chooseScope": "選擇要分享的內容",
+  "meetingShare.decisions": "僅決議",
+  "meetingShare.summary": "包含摘要",
+  "meetingShare.full": "全文",
+  "meetingShare.preview": "分享預覽",
+  "meetingShare.send": "傳送至 Chat",
+  "meetingShare.sending": "正在傳送…",
+  "meetingShare.failed": "無法傳送至 Chat，請再試一次。",
+  "meetingShare.sent": "可在 TC Chat 中開啟分享草稿。",
+  "meetingShare.imported": (params) => `已新增會議紀錄「${params.title}」`,
+  "meetingShare.openNote": "開啟會議紀錄",
 
   // --- shortcuts modal ---
   "shortcutsModal.title": "鍵盤快速鍵",

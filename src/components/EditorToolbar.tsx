@@ -32,6 +32,7 @@ export function EditorToolbar(props: {
   onToggleReview: () => void;
   historyOpen: boolean;
   onToggleHistory: () => void;
+  onShareMeeting?: () => void;
 }) {
   const {
     sidebarOpen,
@@ -98,6 +99,18 @@ export function EditorToolbar(props: {
         <Icon name="search" />
       </button>
       <div class="spacer" />
+      {props.onShareMeeting && (
+        <button
+          type="button"
+          class="icon-btn icon-btn--accent"
+          onClick={props.onShareMeeting}
+          title={t("meetingShare.title")}
+          aria-label={t("meetingShare.title")}
+          aria-haspopup="dialog"
+        >
+          <Icon name="share" />
+        </button>
+      )}
       <CollabButton
         status={collabStatus}
         roomId={collabRoomId}

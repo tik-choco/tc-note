@@ -15,6 +15,7 @@ import { pt } from "../locales/pt";
 const SAMPLE_PARAMS = {
   count: 2,
   name: "Sample",
+  title: "Release preparation",
   detail: "detail",
   n: 1,
   model: "gpt-4o",

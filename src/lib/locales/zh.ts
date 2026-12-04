@@ -349,8 +349,19 @@ export const zh: Record<TranslationKey, Entry> = {
   "translatePopover.unavailable": "无法翻译",
   "translatePopover.error": "翻译失败",
   "translatePopover.listen": "朗读",
-  // --- note-article share (tc-chat handoff via the shared bus) ---
-  // --- end note-article share ---
+  "meetingShare.title": "确认分享至 Chat",
+  "meetingShare.scope": "分享范围",
+  "meetingShare.chooseScope": "选择要分享的内容",
+  "meetingShare.decisions": "仅决议",
+  "meetingShare.summary": "包含摘要",
+  "meetingShare.full": "全文",
+  "meetingShare.preview": "分享预览",
+  "meetingShare.send": "发送至 Chat",
+  "meetingShare.sending": "正在发送…",
+  "meetingShare.failed": "无法发送至 Chat，请重试。",
+  "meetingShare.sent": "可在 TC Chat 中打开分享草稿。",
+  "meetingShare.imported": (params) => `已添加会议纪要「${params.title}」`,
+  "meetingShare.openNote": "打开会议纪要",
 
   // --- shortcuts modal ---
   "shortcutsModal.title": "键盘快捷键",

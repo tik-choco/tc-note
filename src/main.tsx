@@ -7,6 +7,7 @@ import { AppSettingsProvider } from './hooks/useAppSettings'
 import { applyDocumentLanguage, loadAppSettings } from './lib/appSettings'
 import { writeAppManifest } from './lib/appManifest'
 import { BUS_VERSION } from './lib/sharedBus'
+import { meetingInboxTopic } from './lib/meetingInbox'
 
 // Applied synchronously before the first paint so there's no flash of the
 // wrong theme while waiting for AppSettingsProvider's effect to run —
@@ -32,8 +33,8 @@ writeAppManifest({
   app: 'tc-note',
   busVersion: BUS_VERSION,
   publishes: ['note-article', 'storage-drive-inbox', 'note-doc-index'],
-  consumes: ['ocr-markdown-index', 'note-inbox'],
-  reads: ['tc-translate-history-v1'],
+  consumes: ['ocr-markdown-index', 'note-inbox', meetingInboxTopic],
+  reads: [],
 })
 
 // Agent tools: connects to the user's own paired gateway only; does nothing until paired.

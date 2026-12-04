@@ -542,8 +542,19 @@ const dict = {
   "translatePopover.error": { ja: "翻訳に失敗しました", en: "Couldn't translate" },
   "translatePopover.listen": { ja: "読み上げ", en: "Listen" },
 
-  // --- note-article share (tc-chat handoff via the shared bus) ---
-  // --- end note-article share ---
+  "meetingShare.title": { ja: "Chat 共有を確認", en: "Review for Chat" },
+  "meetingShare.scope": { ja: "共有する範囲", en: "Share range" },
+  "meetingShare.chooseScope": { ja: "共有する範囲を選択", en: "Select what to share" },
+  "meetingShare.decisions": { ja: "決定事項のみ", en: "Decisions only" },
+  "meetingShare.summary": { ja: "要約まで", en: "Include summary" },
+  "meetingShare.full": { ja: "全文", en: "Full note" },
+  "meetingShare.preview": { ja: "共有内容のプレビュー", en: "Sharing preview" },
+  "meetingShare.send": { ja: "Chat に送る", en: "Send to Chat" },
+  "meetingShare.sending": { ja: "送信中…", en: "Sending…" },
+  "meetingShare.failed": { ja: "Chat への送信に失敗しました。もう一度お試しください。", en: "Couldn’t send to Chat. Try again." },
+  "meetingShare.sent": { ja: "TC Chat で共有の下書きを開けます。", en: "Your draft is ready to open in TC Chat." },
+  "meetingShare.imported": { ja: (params) => `議事録「${params.title}」を追加しました`, en: (params) => `Added meeting minutes “${params.title}”` },
+  "meetingShare.openNote": { ja: "議事録を開く", en: "Open minutes" },
 
   // --- shortcuts modal ---
   "shortcutsModal.title": { ja: "キーボードショートカット", en: "Keyboard shortcuts" },

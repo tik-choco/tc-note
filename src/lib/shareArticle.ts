@@ -2,7 +2,7 @@
 // tc-chat tab on the same origin can pick it up and post it as a board node.
 // See protocol/docs/data-contracts/docs/SHARED_BUS.md for the full contract.
 //
-// Contract: full note markdown is written to the mistlib OPFS block store via
+// Contract: the selected Markdown is written to the mistlib OPFS block store via
 // storage_add to get a CID, then publishShared("note-article", cid, meta) is
 // called with meta = { title, format: "markdown", excerpt, publishedAt }.
 //
@@ -10,8 +10,7 @@
 // entirely rather than falling back to inlining the full note body in
 // meta.text: an unbounded note could otherwise land whole in the shared
 // localStorage record and blow the origin's quota (see storage-fix-spec's
-// dual-read/quota rules). The caller (app.tsx's handleShareArticle) already
-// catches and surfaces a "share failed" toast on any thrown error.
+// dual-read/quota rules). The share dialog displays an error if storage fails.
 import { storage_add } from "@tik-choco/mistlib-web";
 import { ensureMistNode } from "./mistNode";
 import { markdownToPlainText } from "./mistlib";

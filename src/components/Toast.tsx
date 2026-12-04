@@ -1,10 +1,11 @@
 import { useT } from "../hooks/useAppSettings";
+import type { TranslationKey } from "../lib/i18n";
 import { Icon } from "./Icon";
 
 export interface ToastState {
   message: string;
-  /** Omit for a plain info toast (no undo action to offer). */
-  onUndo?: () => void;
+  onAction?: () => void;
+  actionLabel?: TranslationKey;
 }
 
 export interface ToastItem extends ToastState {
@@ -20,16 +21,16 @@ export function Toast(props: { toasts: ToastItem[]; onDismiss: (id: number) => v
       {toasts.map((toast) => (
         <div key={toast.id} class="toast" role="status">
           <span>{toast.message}</span>
-          {toast.onUndo && (
+          {toast.onAction && (
             <button
               type="button"
               class="toast-undo"
               onClick={() => {
-                toast.onUndo?.();
+                toast.onAction?.();
                 onDismiss(toast.id);
               }}
             >
-              {t("toast.undo")}
+              {t(toast.actionLabel ?? "toast.undo")}
             </button>
           )}
           <button type="button" class="toast-close" onClick={() => onDismiss(toast.id)} aria-label={t("toast.close")}>

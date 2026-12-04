@@ -31,7 +31,7 @@ export const MIST_INVITE_CODE = "tik-choco-public-v1";
 
 export type MistSignalingConfig = {
   signaling: {
-    mode: "nostr";
+    mode: "nostr_auto";
     nostr: {
       relays: string[];
       discoveryKind: number;
@@ -46,16 +46,16 @@ export type MistSignalingConfig = {
 /**
  * The config to hand `new MistNode(id, config)`.
  *
- * `relays` is left empty on purpose: mistlib then fetches its default relay
- * list (https://data.tik-choco.com/server/relays.json) rather than pinning a
- * relay set into each app's bundle. discoveryKind/messageKind/ttlSeconds mirror
+ * With an empty `relays` list, mistlib resolves its default relay list.
+ * Auto mode tries local relays first and falls back to public relays.
+ * discoveryKind/messageKind/ttlSeconds mirror
  * the wrapper's own defaults and are spelled out so an upstream default change
  * can't silently move this family's traffic.
  */
 export function mistSignalingConfig(): MistSignalingConfig {
   return {
     signaling: {
-      mode: "nostr",
+      mode: "nostr_auto",
       nostr: {
         relays: [],
         discoveryKind: 25049,

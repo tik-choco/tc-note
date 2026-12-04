@@ -29,6 +29,7 @@ import { isImeComposing, isNarrowScreen, isNewNoteShortcut, newId } from "./lib/
 import { importDocument } from "./lib/importDocument";
 import { startAutoImport } from "./lib/autoImport";
 import { createNoteInboxActions, noteInboxTopic } from "./lib/noteInbox";
+import { isMeetingInboxNote, startMeetingInbox } from "./lib/meetingInbox";
 import { readShared, subscribeShared } from "./lib/sharedBus";
 import { schedulePublishNoteDocIndex } from "./lib/noteDocExport";
 import { subscribeNoteChanges } from "./lib/noteChanges";
@@ -51,6 +52,7 @@ import { StorageProtectionOffer } from "./components/StorageProtectionOffer";
 import { EditorToolbar } from "./components/EditorToolbar";
 import { BlockEditor } from "./components/BlockEditor";
 import { NoteWorkspace } from "./components/NoteWorkspace";
+import { MeetingShareDialog } from "./components/MeetingShareDialog";
 import { Toast } from "./components/Toast";
 import { SettingsModal } from "./components/SettingsModal";
 import { LlmChatPanel } from "./components/LlmChatPanel";
@@ -87,6 +89,7 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchMode, setSearchMode] = useState<"full" | "title" | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [meetingShareDraft, setMeetingShareDraft] = useState<{ noteId: string; title: string; markdown: string } | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const { toasts, showToast, dismissToast } = useToast();
@@ -169,6 +172,7 @@ export function App() {
     });
   }
   const { activeId, title, content, blocksSnapshot, activeBlockIndex, setActiveBlockIndex } = session;
+  useEffect(() => setMeetingShareDraft(null), [activeId]);
 
   // Current-state refs for callbacks that outlive a render (toast undo, the
   // []-deps shortcut effect) — their closures must not act on stale state.
@@ -183,10 +187,7 @@ export function App() {
   const selectNoteRef = useRef(session.selectNote);
   selectNoteRef.current = session.selectNote;
 
-  // Content from sibling apps (tc-pdf-viewer documents, tc-translate history)
-  // lands in the notebook automatically — there is no import button for it
-  // (see lib/autoImport.ts). The subscription outlives renders, so the toast
-  // reads `t` through a ref to follow live language switches.
+  // The subscriptions outlive renders, so toasts follow live language switches.
   const tRef = useRef(t);
   tRef.current = t;
   useEffect(
@@ -199,6 +200,22 @@ export function App() {
       }),
     [],
   );
+
+  useEffect(() => startMeetingInbox((created) => {
+    setNotes(listNotes());
+    setFolders(listFolders());
+    setExpandedFolders((previous) => {
+      const expanded = new Set(previous);
+      for (const note of created) if (note.folderId) expanded.add(note.folderId);
+      return expanded;
+    });
+    schedulePublishNoteDocIndex();
+    const latest = created[created.length - 1];
+    showToast(tRef.current("meetingShare.imported", { title: latest.title }), () => {
+      void selectNoteRef.current(latest.id);
+      if (isNarrowScreen()) setSidebarOpen(false);
+    }, "meetingShare.openNote");
+  }), []);
 
   // Files sent from tc-storage ("open in tc-note" on a text file preview)
   // land here via the shared bus's note-inbox topic (see lib/noteInbox.ts).
@@ -884,6 +901,10 @@ export function App() {
           onToggleReview={handleToggleReview}
           historyOpen={historyOpen}
           onToggleHistory={handleToggleHistory}
+          onShareMeeting={activeMeta && isMeetingInboxNote(activeMeta.id) && content.trim() &&
+            session.status !== "loading" && !session.status.startsWith("load-error:")
+            ? () => setMeetingShareDraft({ noteId: activeId, title: title.trim() || activeMeta.title, markdown: content })
+            : undefined}
         />
 
         <StorageProtectionOffer hasSaved={session.hasSaved} />
@@ -950,6 +971,18 @@ export function App() {
       </main>
 
       <Toast toasts={toasts} onDismiss={dismissToast} />
+
+      {meetingShareDraft?.noteId === activeId && (
+        <MeetingShareDialog
+          title={meetingShareDraft.title}
+          markdown={meetingShareDraft.markdown}
+          onClose={() => setMeetingShareDraft(null)}
+          onShared={() => {
+            setMeetingShareDraft((current) => current === meetingShareDraft ? null : current);
+            showToast(tRef.current("meetingShare.sent"));
+          }}
+        />
+      )}
 
       {/* Background AI tasks (review/chat) outlive their panels, so the
           indicator is a global overlay; clicking a task jumps back to its

@@ -1,5 +1,6 @@
 import { useRef, useState } from "preact/hooks";
 import type { ToastItem } from "../components/Toast";
+import type { TranslationKey } from "../lib/i18n";
 
 const TOAST_DURATION_MS = 6000;
 
@@ -22,9 +23,9 @@ export function useToast() {
     setToasts((prev) => (prev.some((toast) => toast.id === id) ? prev.filter((toast) => toast.id !== id) : prev));
   }
 
-  function showToast(message: string, onUndo?: () => void) {
+  function showToast(message: string, onAction?: () => void, actionLabel?: TranslationKey) {
     const id = nextIdRef.current++;
-    setToasts((prev) => [...prev, { id, message, onUndo }]);
+    setToasts((prev) => [...prev, { id, message, onAction, actionLabel }]);
     timersRef.current.set(
       id,
       window.setTimeout(() => dismissToast(id), TOAST_DURATION_MS),

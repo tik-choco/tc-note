@@ -350,8 +350,19 @@ export const ko: Record<TranslationKey, Entry> = {
   "translatePopover.unavailable": "번역을 사용할 수 없습니다",
   "translatePopover.error": "번역에 실패했습니다",
   "translatePopover.listen": "듣기",
-  // --- note-article share (tc-chat handoff via the shared bus) ---
-  // --- end note-article share ---
+  "meetingShare.title": "Chat 공유 확인",
+  "meetingShare.scope": "공유 범위",
+  "meetingShare.chooseScope": "공유할 내용 선택",
+  "meetingShare.decisions": "결정 사항만",
+  "meetingShare.summary": "요약 포함",
+  "meetingShare.full": "전체 노트",
+  "meetingShare.preview": "공유 미리보기",
+  "meetingShare.send": "Chat으로 보내기",
+  "meetingShare.sending": "보내는 중…",
+  "meetingShare.failed": "Chat으로 보낼 수 없습니다. 다시 시도하세요.",
+  "meetingShare.sent": "TC Chat에서 공유 초안을 열 수 있습니다.",
+  "meetingShare.imported": (params) => `회의록 ‘${params.title}’을(를) 추가했습니다`,
+  "meetingShare.openNote": "회의록 열기",
 
   // --- shortcuts modal ---
   "shortcutsModal.title": "키보드 단축키",

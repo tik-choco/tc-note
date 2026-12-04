@@ -360,8 +360,19 @@ export const fr: Record<TranslationKey, Entry> = {
   "translatePopover.unavailable": "Traduction indisponible",
   "translatePopover.error": "Échec de la traduction",
   "translatePopover.listen": "Écouter",
-  // --- note-article share (tc-chat handoff via the shared bus) ---
-  // --- end note-article share ---
+  "meetingShare.title": "Vérifier avant l’envoi vers Chat",
+  "meetingShare.scope": "Contenu à partager",
+  "meetingShare.chooseScope": "Choisissez le contenu à partager",
+  "meetingShare.decisions": "Décisions uniquement",
+  "meetingShare.summary": "Inclure le résumé",
+  "meetingShare.full": "Note complète",
+  "meetingShare.preview": "Aperçu du partage",
+  "meetingShare.send": "Envoyer vers Chat",
+  "meetingShare.sending": "Envoi…",
+  "meetingShare.failed": "Impossible d’envoyer vers Chat. Réessayez.",
+  "meetingShare.sent": "Vous pouvez ouvrir le brouillon dans TC Chat.",
+  "meetingShare.imported": (params) => `Compte rendu « ${params.title} » ajouté`,
+  "meetingShare.openNote": "Ouvrir le compte rendu",
 
   // --- shortcuts modal ---
   "shortcutsModal.title": "Raccourcis clavier",

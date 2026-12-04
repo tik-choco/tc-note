@@ -1,0 +1,35 @@
+.meeting-share .settings-panel {
+  padding-top: 0;
+}
+
+.meeting-share label {
+  display: grid;
+  gap: var(--space-2);
+  font-size: 13px;
+}
+
+.meeting-share select,
+.meeting-share textarea {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+
+.meeting-share textarea {
+  resize: vertical;
+  font-family: var(--mono);
+}
+
+.meeting-share-note-title,
+.meeting-share-error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.meeting-share-error {
+  color: var(--danger);
+}
