@@ -3,6 +3,7 @@ import { vaultMessage } from "@tik-choco/mistvault";
 import { VaultPanel } from "@tik-choco/mistvault/preact";
 import "@tik-choco/mistvault/ui.css";
 import { useAppSettings, useT } from "../hooks/useAppSettings";
+import { formatShortcut } from "../lib/shortcuts";
 import type { TranslationKey } from "../lib/i18n";
 import { requestOnboarding } from "../lib/onboarding";
 import { applyBackup, buildBackup, parseBackup } from "../lib/noteBackup";
@@ -20,14 +21,14 @@ function backupFileName(): string {
   return `tc-note-backup-${date}.json`;
 }
 
-// [label i18n key, literal key combo] — combos are keyboard keys, identical
+// [label i18n key, key combo] — combos are keyboard keys, identical
 // in both languages, so they stay out of the dictionary.
 const SHORTCUTS: [TranslationKey, string][] = [
   ["appSettings.shortcuts.newNote", "Alt+N"],
-  ["appSettings.shortcuts.search", "Ctrl+K"],
-  ["appSettings.shortcuts.selectAllBlocks", "Ctrl+A"],
-  ["appSettings.shortcuts.copyBlocks", "Ctrl+C"],
-  ["appSettings.shortcuts.cutBlocks", "Ctrl+X"],
+  ["appSettings.shortcuts.search", "Mod+K"],
+  ["appSettings.shortcuts.selectAllBlocks", "Mod+A"],
+  ["appSettings.shortcuts.copyBlocks", "Mod+C"],
+  ["appSettings.shortcuts.cutBlocks", "Mod+X"],
   ["appSettings.shortcuts.deleteBlocks", "Delete"],
   ["appSettings.shortcuts.deselect", "Esc"],
 ];
@@ -145,7 +146,7 @@ export function AppSettingsPanel({
         <div class="app-settings-options">
           {SHORTCUTS.map(([labelKey, combo]) => (
             <div class="app-settings-option" key={labelKey}>
-              <kbd>{combo}</kbd>
+              <kbd>{formatShortcut(combo)}</kbd>
               {t(labelKey)}
             </div>
           ))}

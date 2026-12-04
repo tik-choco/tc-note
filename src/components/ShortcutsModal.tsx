@@ -1,23 +1,10 @@
 import { useT } from "../hooks/useAppSettings";
+import { formatShortcut } from "../lib/shortcuts";
 import { useModalA11y } from "../hooks/useModalA11y";
 import type { TranslationKey } from "../lib/i18n";
 import { Icon } from "./Icon";
 
-// True on macOS/iOS, where shortcuts are conventionally shown with the
-// symbolic modifier glyphs (⌘⇧⌥) instead of the word "Ctrl". Checked once at
-// module load — the platform doesn't change mid-session.
-const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent ?? navigator.platform ?? "");
-
-// A key combo as an ordered list of literal tokens ("Ctrl"/"Cmd" is written
-// as "Mod" and swapped for the platform's real key at render time).
-type Combo = string[];
-
-function renderKey(token: string): string {
-  if (token !== "Mod") return token;
-  return isMac ? "⌘" : "Ctrl";
-}
-
-type Row = { labelKey: TranslationKey; combo: Combo };
+type Row = { labelKey: TranslationKey; combo: string[] };
 type Group = { titleKey: TranslationKey; rows: Row[] };
 
 // Mirrors (and extends) the short list already shown in the display-settings
@@ -103,7 +90,7 @@ export function ShortcutsModal(props: { onClose: () => void }) {
                     <span class="shortcuts-row-combo">
                       {row.combo.map((token, i) => (
                         <kbd class="shortcuts-kbd" key={i}>
-                          {renderKey(token)}
+                          {formatShortcut(token)}
                         </kbd>
                       ))}
                     </span>

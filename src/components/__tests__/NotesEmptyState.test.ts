@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ComponentChildren, VNode } from "preact";
 import { NotesEmptyState, NEW_NOTE_SHORTCUT } from "../NotesEmptyState";
+import { formatShortcut } from "../../lib/shortcuts";
 import { translate, type TranslationKey } from "../../lib/i18n";
 import { NoteWorkspace } from "../NoteWorkspace";
 import { BacklinksPanel } from "../BacklinksPanel";
@@ -61,7 +62,7 @@ describe("NotesEmptyState", () => {
     expect(empty).not.toBeNull();
     const text = textOf(empty);
     expect(text).toContain("TC Note is a place to write and organize your notes in Markdown.");
-    expect(text).toContain(NEW_NOTE_SHORTCUT);
+    expect(text).toContain(formatShortcut(NEW_NOTE_SHORTCUT));
 
     const button = findButton(empty);
     expect(textOf(button)).toBe("Create your first note");
@@ -74,8 +75,8 @@ describe("NotesEmptyState", () => {
   it("is localized in Japanese and Chinese", () => {
     expect(textOf(findButton(render("ja", [], () => {})))).toBe("最初のノートを作成");
     expect(textOf(findButton(render("zh", [], () => {})))).toBe("创建第一篇笔记");
-    expect(textOf(render("ja", [], () => {}))).toContain("Alt+N でも新規ノートを作成できます");
-    expect(textOf(render("zh", [], () => {}))).toContain("也可以按 Alt+N 新建笔记");
+    expect(textOf(render("ja", [], () => {}))).toContain(`${formatShortcut(NEW_NOTE_SHORTCUT)} でも新規ノートを作成できます`);
+    expect(textOf(render("zh", [], () => {}))).toContain(`也可以按 ${formatShortcut(NEW_NOTE_SHORTCUT)} 新建笔记`);
   });
 });
 

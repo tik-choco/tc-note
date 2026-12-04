@@ -1,4 +1,5 @@
 import type { TranslationKey } from "../lib/i18n";
+import { formatShortcut } from "../lib/shortcuts";
 import { Icon } from "./Icon";
 
 /** The global new-note shortcut (registered in app.tsx), as shown to users. */
@@ -30,7 +31,7 @@ export function NotesEmptyState(props: {
         <Icon name="add" size={16} />
         {t("sidebar.emptyState.create")}
       </button>
-      <p class="sidebar-empty-hint-shortcut">{t("sidebar.emptyState.shortcut", { shortcut: NEW_NOTE_SHORTCUT })}</p>
+      <p class="sidebar-empty-hint-shortcut">{t("sidebar.emptyState.shortcut", { shortcut: formatShortcut(NEW_NOTE_SHORTCUT) })}</p>
     </div>
   );
 }

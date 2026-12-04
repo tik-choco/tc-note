@@ -1,5 +1,6 @@
 import type { JSX } from "preact";
 import type { NoteMeta } from "../lib/mistlib";
+import { formatShortcut } from "../lib/shortcuts";
 import type { CollabStatus, CollabUser, PeerInfo } from "../lib/collab";
 import type { RoomSource } from "../hooks/useCollab";
 import { useAppSettings, useT } from "../hooks/useAppSettings";
@@ -88,7 +89,7 @@ export function EditorToolbar(props: {
         type="button"
         class="icon-btn"
         onClick={props.onQuickSwitch}
-        title={t("wiki.quickSwitcher")}
+        title={`${t("wiki.quickSwitcher")} (${formatShortcut("Mod+O")})`}
         aria-label={t("wiki.quickSwitcher")}
         aria-keyshortcuts="Control+O Meta+O"
       >
