@@ -20,8 +20,10 @@ export function PageTitle(props: {
       onInput={(e) => onTitleChange((e.target as HTMLInputElement).value)}
       onKeyDown={(e) => {
         // Ignore the Enter that confirms an IME conversion — it belongs to the
-        // composition, not to "move focus into the body".
-        if (e.key === "Enter" && !isImeComposing(e)) {
+        // composition, not to "move focus into the body". The same goes for
+        // ArrowDown, which picks conversion candidates.
+        if ((e.key === "Enter" || (e.key === "ArrowDown" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey)) &&
+            !isImeComposing(e)) {
           e.preventDefault();
           onEnter();
         }

@@ -15,6 +15,7 @@ import { isTableMarkdown } from "../lib/table";
 import { isMermaidBlock } from "../lib/mermaidDetect";
 import { isBibtexBlock, type BibtexEntry } from "../lib/bibtex";
 import type { PastePayload } from "../lib/blocks";
+import { sourceOffsetFromRendered } from "../lib/clickOffset";
 import { useT } from "../hooks/useAppSettings";
 
 const md = new Marked(
@@ -171,8 +172,7 @@ function toggleNthTask(source: string, idx: number): string {
 }
 
 // Best-effort mapping from a click inside the rendered HTML back to an
-// offset in the markdown source: take the visible text just before the
-// caret and look for it in the source, shrinking the needle until it hits.
+// offset in the markdown source (see lib/clickOffset.ts).
 function sourceOffsetFromClick(container: HTMLElement, source: string, x: number, y: number): number | null {
   let node: Node | null = null;
   let offset = 0;
@@ -196,45 +196,10 @@ function sourceOffsetFromClick(container: HTMLElement, source: string, x: number
   if (!node || !container.contains(node)) return null;
 
   // Visible text from the start of the block up to the caret.
-  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-  let prefix = "";
-  let cur: Node | null;
-  while ((cur = walker.nextNode())) {
-    if (cur === node) {
-      prefix += (cur.textContent ?? "").slice(0, offset);
-      break;
-    }
-    prefix += cur.textContent ?? "";
-  }
-
-  // Rough proportional estimate of where the click should land in the
-  // source: markdown syntax characters (**, #, etc.) stretch the source
-  // relative to the rendered text, but the mapping is still roughly linear,
-  // so this narrows the needle search to the occurrence nearest the click
-  // instead of always the first one in the block (which, for short/common
-  // needles repeated earlier in the text, put the caret in the wrong spot).
-  const totalVisible = container.textContent?.length ?? prefix.length;
-  const estimatedPos = totalVisible > 0 ? (prefix.length / totalVisible) * source.length : 0;
-
-  for (const len of [24, 12, 6, 3]) {
-    const needle = prefix.slice(-len);
-    if (!needle.trim()) continue;
-    let best: number | null = null;
-    let bestDist = Infinity;
-    let searchFrom = 0;
-    for (;;) {
-      const at = source.indexOf(needle, searchFrom);
-      if (at < 0) break;
-      const dist = Math.abs(at - estimatedPos);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = at;
-      }
-      searchFrom = at + 1;
-    }
-    if (best !== null) return best + needle.length;
-  }
-  return prefix.trim() === "" ? 0 : null;
+  const before = document.createRange();
+  before.selectNodeContents(container);
+  before.setEnd(node, offset);
+  return sourceOffsetFromRendered(source, before.toString(), container.textContent ?? "");
 }
 
 export function Block(props: {
@@ -253,6 +218,7 @@ export function Block(props: {
    *  called with a payload (see splitBlockAtCursor). */
   onSplit: (cursor: number, paste?: PastePayload) => void;
   onMergeIntoPrevious: () => void;
+  onMergeNext?: () => void;
   /** Ctrl+V of a screenshot (or other clipboard image) while this block is
    *  active — forwarded from LivePreviewEditor's paste handler up to
    *  BlockEditor, which embeds it via the same pipeline a drop uses (see
@@ -265,9 +231,9 @@ export function Block(props: {
   /** Shift+Down/Up pressed at the block's bottom/top edge — escalate to
    *  whole-block selection extending in that direction (+1 down, -1 up). */
   onExtendBlockSelection?: (direction: 1 | -1) => void;
-  /** Arrow-up/down past this block's first/last line — move the caret into
-   *  the adjacent block at roughly `column`. False if there is no such block. */
-  onNavigateBlock?: (direction: 1 | -1, column: number) => boolean;
+  /** Arrow keys past this block's edge — move the caret into the adjacent
+   *  block. False if there is no such block. */
+  onNavigateBlock?: (direction: 1 | -1, column: number, x?: number) => boolean;
   /** Show the "click to start typing" invite in the empty state. Only true for
    *  the sole block of an empty note — otherwise repeated blank lines (e.g. from
    *  pressing Enter several times) would each print the invite text. */
@@ -404,6 +370,7 @@ export function Block(props: {
         onChange={onChange}
         onSplit={onSplit}
         onMergeIntoPrevious={onMergeIntoPrevious}
+        onMergeNext={props.onMergeNext}
         onPasteImage={onPasteImage}
         onDeactivate={onDeactivate}
         onEscalateSelectAll={onEscalateSelectAll}

@@ -172,6 +172,51 @@ describe("focusAdjacentBlock", () => {
   });
 });
 
+describe("block boundaries that must not break markdown", () => {
+  it("leaves a code block intact on Backspace and moves the caret to its end", () => {
+    const code = "```\ncode\n```";
+    const { state, actions } = makeHarness([code, "text"]);
+    actions.mergeIntoPrevious(1);
+    expect(state.blocksSnapshot).toEqual([code, "text"]);
+    expect(state.activeBlockIndex).toBe(0);
+    expect(pendingBlockCaret.target).toEqual({ index: 0, caret: code.length });
+  });
+
+  it("pulls the next block up on Delete", () => {
+    const { state, actions } = makeHarness(["ab", "cd", "e"]);
+    actions.mergeNext(0);
+    expect(state.blocksSnapshot).toEqual(["abcd", "e"]);
+    expect(pendingBlockCaret.target).toEqual({ index: 0, caret: 2 });
+  });
+
+  it("does nothing on Delete in the last block", () => {
+    const { state, actions } = makeHarness(["ab"]);
+    actions.mergeNext(0);
+    expect(state.blocksSnapshot).toEqual(["ab"]);
+  });
+
+  it("fills an empty line when inserting from it, with the caret inside the fence", () => {
+    const { state, actions } = makeHarness(["a", ""]);
+    actions.insertBlockAfter(1, "```\n\n```");
+    expect(state.blocksSnapshot).toEqual(["a", "```\n\n```"]);
+    expect(state.activeBlockIndex).toBe(1);
+    expect(pendingBlockCaret.target).toEqual({ index: 1, caret: 4 });
+  });
+
+  it("carries the screen position on a vertical move", () => {
+    const { actions } = makeHarness(["abc", "def"]);
+    actions.focusAdjacentBlock(1, -1, 1, 120);
+    expect(pendingBlockCaret.target).toEqual({ index: 0, caret: 1, x: 120, edge: "last" });
+  });
+
+  it("puts the caret on the heading line jumped to from the outline", () => {
+    const { state, actions } = makeHarness(["intro", "## Title\nbody"]);
+    actions.jumpToOffset(7);
+    expect(state.activeBlockIndex).toBe(1);
+    expect(pendingBlockCaret.target).toEqual({ index: 1, caret: 8 });
+  });
+});
+
 describe("insertBlockAfter", () => {
   it("inserts the scaffold immediately after the given index", () => {
     const { state, actions } = makeHarness(["a", "b", "c"]);

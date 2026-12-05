@@ -21,6 +21,16 @@ export function isImeComposing(e: Pick<KeyboardEvent, "isComposing" | "keyCode">
   return e.isComposing || e.keyCode === 229;
 }
 
+// Where Ctrl+A, Delete, copy and paste belong to the control under the cursor
+// rather than to the note's block selection.
+const OUTSIDE_NOTE_BODY =
+  "input, textarea, select, [contenteditable], [role=dialog], [role=menu], .llm-chat-panel, .review-panel, .history-panel";
+
+export function isOutsideNoteBody(target: EventTarget | null): boolean {
+  const element = target as { closest?: (selector: string) => unknown } | null;
+  return !!element?.closest?.(OUTSIDE_NOTE_BODY);
+}
+
 export function isNewNoteShortcut(
   e: Pick<KeyboardEvent, "altKey" | "ctrlKey" | "metaKey" | "code" | "isComposing" | "keyCode">,
 ): boolean {

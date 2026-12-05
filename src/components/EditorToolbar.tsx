@@ -6,6 +6,7 @@ import type { RoomSource } from "../hooks/useCollab";
 import { useAppSettings, useT } from "../hooks/useAppSettings";
 import { CollabButton } from "./CollabButton";
 import { Icon } from "./Icon";
+import { ToolbarMenu } from "./ToolbarMenu";
 
 export function EditorToolbar(props: {
   onQuickSwitch: () => void;
@@ -26,6 +27,8 @@ export function EditorToolbar(props: {
   onCollabJoinById: (roomId: string) => Promise<string | null>;
   onCollabUpdateUser: (user: CollabUser) => void;
   onOpenSettings: () => void;
+  onNewNote: () => void;
+  onFullSearch: () => void;
   chatOpen: boolean;
   onToggleChat: () => void;
   reviewOpen: boolean;
@@ -150,55 +153,28 @@ export function EditorToolbar(props: {
           </button>
         )}
       </div>
-      <div class="toolbar-divider" />
-      <button
-        type="button"
-        class={`icon-btn ${chatOpen ? "icon-btn--active" : ""}`}
-        onClick={onToggleChat}
-        title={t("editorToolbar.chatTitle")}
-        aria-label={t("editorToolbar.chatTitle")}
-        aria-pressed={chatOpen}
-      >
-        <Icon name="chat" />
-      </button>
-      <button
-        type="button"
-        class={`icon-btn ${reviewOpen ? "icon-btn--active" : ""}`}
-        onClick={onToggleReview}
-        title={t("editorToolbar.reviewTitle")}
-        aria-label={t("editorToolbar.reviewTitle")}
-        aria-pressed={reviewOpen}
-      >
-        <Icon name="rubric" />
-      </button>
-      <button
-        type="button"
-        class={`icon-btn ${historyOpen ? "icon-btn--active" : ""}`}
-        onClick={onToggleHistory}
-        title={t("history.open")}
-        aria-label={t("history.open")}
-        aria-pressed={historyOpen}
-      >
-        <Icon name="history" />
-      </button>
-      <button
-        type="button"
-        class="icon-btn"
-        onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-        title={resolvedTheme === "dark" ? t("editorToolbar.themeToggle.toLight") : t("editorToolbar.themeToggle.toDark")}
-        aria-label={resolvedTheme === "dark" ? t("editorToolbar.themeToggle.toLight") : t("editorToolbar.themeToggle.toDark")}
-      >
-        <Icon name={resolvedTheme === "dark" ? "sun" : "moon"} />
-      </button>
-      <button
-        type="button"
-        class="icon-btn"
-        onClick={onOpenSettings}
-        title={t("settings.title")}
-        aria-label={t("settings.title")}
-      >
-        <Icon name="settings" />
-      </button>
+      <ToolbarMenu
+        label={t("noteList.moreActions")}
+        items={[
+          { label: t("sidebar.newNote"), icon: "add", onSelect: props.onNewNote, shortcut: formatShortcut("Alt+N") },
+          {
+            label: t("shortcutsModal.globalSearch"),
+            icon: "search",
+            onSelect: props.onFullSearch,
+            shortcut: formatShortcut("Mod+Shift+F"),
+          },
+          { label: t("editorToolbar.chatTitle"), icon: "chat", onSelect: onToggleChat, checked: chatOpen, separated: true },
+          { label: t("editorToolbar.reviewTitle"), icon: "rubric", onSelect: onToggleReview, checked: reviewOpen },
+          { label: t("history.open"), icon: "history", onSelect: onToggleHistory, checked: historyOpen },
+          {
+            label: t(resolvedTheme === "dark" ? "editorToolbar.themeToggle.toLight" : "editorToolbar.themeToggle.toDark"),
+            icon: resolvedTheme === "dark" ? "sun" : "moon",
+            onSelect: () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+            separated: true,
+          },
+          { label: t("settings.title"), icon: "settings", onSelect: onOpenSettings },
+        ]}
+      />
     </div>
   );
 }

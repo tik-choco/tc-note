@@ -1,6 +1,6 @@
 import type { Ref } from "preact";
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { PastePayload } from "../lib/blocks";
 import type { BibtexEntry } from "../lib/bibtex";
 import { fileToMarkdown, renameGenericClipboardImage } from "../lib/files";
@@ -36,11 +36,14 @@ export function BlockEditor(props: {
   blockIds?: string[];
   activeBlockIndex: number | null;
   onActivate: (index: number) => void;
+  /** Enter / ArrowDown from the title — put the caret at the top of the body. */
+  onEnterBody: () => void;
   onChange: (index: number, value: string) => void;
   onDeactivate: (options?: { skipPrune?: boolean }) => void;
   onAddBlock: () => void;
   onSplit: (index: number, cursor: number, paste?: PastePayload) => void;
   onMergeIntoPrevious: (index: number) => void;
+  onMergeNext: (index: number) => void;
   onInsertAfter: (index: number, scaffold: string, focus: boolean) => void;
   onInsertBlocksAfter: (index: number, scaffolds: string[], focus: boolean) => void;
   /** A dropped file was too large to embed inline (see lib/files.ts) — surfaced as a toast. */
@@ -58,11 +61,13 @@ export function BlockEditor(props: {
   onImagePasteTooLarge?: (name: string) => void;
   onEscalateSelectAll: () => void;
   onExtendBlockSelection: (index: number, direction: 1 | -1) => void;
-  /** Arrow-up/down past a block's first/last line — move the caret into the
-   *  adjacent block. False at the first/last block. */
-  onNavigateBlock: (index: number, direction: 1 | -1, column: number) => boolean;
+  /** Arrow keys past a block's edge — move the caret into the adjacent
+   *  block (or the title). False when there is nowhere to go. */
+  onNavigateBlock: (index: number, direction: 1 | -1, column: number, x?: number) => boolean;
   selectedBlocks: Set<number>;
   onShiftSelectBlock: (index: number) => void;
+  /** A mouse drag that left the block being edited selects whole blocks. */
+  onSelectRange: (anchor: number, focus: number) => void;
   onClearSelection: () => void;
   onReorder: (from: number, to: number) => void;
   collabPeers?: PeerInfo[];
@@ -108,6 +113,41 @@ export function BlockEditor(props: {
   // block, and having the prompt pop in mid-typing is distracting.
   const lastBlockEmpty = blocks.length > 0 && blocks[blocks.length - 1].trim() === "";
   const editing = activeBlockIndex !== null;
+
+  // Each block is its own editor, so a mouse drag cannot extend its text
+  // selection into a neighbour. Once such a drag reaches another row, select
+  // the blocks it covers instead.
+  const dragSelect = useRef<{ from: number; escalated: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  function handleRowMouseDown(e: JSX.TargetedMouseEvent<HTMLDivElement>, index: number) {
+    if (e.button !== 0 || e.shiftKey || !(e.target as HTMLElement).closest(".block-cm")) return;
+    dragSelect.current = { from: index, escalated: false };
+    window.addEventListener("mouseup", () => {
+      dragSelect.current = null;
+      // The click of this drag, if any, fires before the timeout.
+      setTimeout(() => (suppressClick.current = false), 0);
+    }, { once: true });
+  }
+
+  function handleRowMouseMove(e: JSX.TargetedMouseEvent<HTMLDivElement>, index: number) {
+    const drag = dragSelect.current;
+    if (!drag || !(e.buttons & 1) || (!drag.escalated && index === drag.from)) return;
+    drag.escalated = true;
+    suppressClick.current = true;
+    e.preventDefault();
+    window.getSelection()?.removeAllRanges();
+    props.onSelectRange(drag.from, index);
+  }
+
+  // The click that ends such a drag must not clear the selection or start a
+  // new block.
+  function handleEditorClickCapture(e: JSX.TargetedMouseEvent<HTMLDivElement>) {
+    if (!suppressClick.current) return;
+    suppressClick.current = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }
 
   function handleRowClickCapture(e: JSX.TargetedMouseEvent<HTMLDivElement>, index: number) {
     // Shift+click inside an editable control (the active block's textarea, a
@@ -248,16 +288,19 @@ export function BlockEditor(props: {
   }
 
   return (
-    <div class="block-editor" onDragOver={handleEditorDragOver} onDrop={handleEditorDrop}>
+    <div class="block-editor" onDragOver={handleEditorDragOver} onDrop={handleEditorDrop} onClickCapture={handleEditorClickCapture}>
       <PageTitle
         titleInputRef={titleInputRef}
         title={title}
         onTitleChange={onTitleChange}
-        onEnter={() => onActivate(0)}
+        onEnter={props.onEnterBody}
       />
       {blocks.map((block, i) => (
         <div
           key={blockIds[i] ?? i}
+          data-index={i}
+          onMouseDown={(e) => handleRowMouseDown(e, i)}
+          onMouseMove={(e) => handleRowMouseMove(e, i)}
           class={`block-row ${selectedBlocks.has(i) ? "block-row--selected" : ""} ${
             activeBlockIndex === i ? "block-row--active" : ""
           } ${dropIndicator?.index === i ? `block-row--drop-${dropIndicator.position}` : ""}`}
@@ -289,10 +332,11 @@ export function BlockEditor(props: {
             onDeactivate={onDeactivate}
             onSplit={(cursor, paste) => onSplit(i, cursor, paste)}
             onMergeIntoPrevious={() => onMergeIntoPrevious(i)}
+            onMergeNext={() => props.onMergeNext(i)}
             onPasteImage={(file) => void handleImagePaste(i, file)}
             onEscalateSelectAll={onEscalateSelectAll}
             onExtendBlockSelection={(dir) => onExtendBlockSelection(i, dir)}
-            onNavigateBlock={(dir, column) => onNavigateBlock(i, dir, column)}
+            onNavigateBlock={(dir, column, x) => onNavigateBlock(i, dir, column, x)}
             showEmptyPlaceholder={blocks.length === 1}
             isFirstNote={props.isFirstNote}
             peerEditors={collabPeers.filter((p) => p.activeBlock === i)}

@@ -7,7 +7,7 @@ import {
   type CollabUser,
   type PeerInfo,
 } from "../lib/collab";
-import { reconcileBlockIds } from "../lib/blockDiff";
+import { reconcileBlockIds, type BlockReconciliation } from "../lib/blockDiff";
 import { joinBlocks } from "../lib/blocks";
 import { loadAppSettings } from "../lib/appSettings";
 import { translate } from "../lib/i18n";
@@ -123,6 +123,23 @@ export function replayJoinEdits(session: CollabSession, baseline: { title: strin
   });
 }
 
+export type BlockIdPlan = { next: string[]; base: string[]; diff: BlockReconciliation };
+
+/** The id changes for a new block list, computed once so the ids used to key
+ * rows while rendering are the same ones written to the shared document
+ * afterwards. Ids assigned only after rendering remounted the block that had
+ * just taken the caret and sent the caret to its end. */
+export function planBlockIds(
+  cached: BlockIdPlan | null,
+  ids: string[],
+  values: string[],
+  next: string[],
+  makeId: () => string,
+): BlockIdPlan {
+  if (cached && cached.next === next && cached.base === ids) return cached;
+  return { next, base: ids, diff: reconcileBlockIds(ids, values, next, makeId) };
+}
+
 export type RoomSource = "folder" | null;
 
 interface UseCollabParams {
@@ -141,9 +158,14 @@ export function useCollab(params: UseCollabParams) {
   const [status, setStatus] = useState<CollabStatus>("idle");
   const [peers, setPeers] = useState<PeerInfo[]>([]);
   const [user, setUser] = useState<CollabUser>(loadOrCreateUser);
-  const [blockIds, setBlockIds] = useState<string[]>(() => blocksSnapshot.map(() => crypto.randomUUID()));
-  const ids = useRef(blockIds);
+  const [initialIds] = useState<string[]>(() => blocksSnapshot.map(() => crypto.randomUUID()));
+  const ids = useRef(initialIds);
   const values = useRef(blocksSnapshot);
+  const plan = useRef<BlockIdPlan | null>(null);
+  if (values.current !== blocksSnapshot) {
+    plan.current = planBlockIds(plan.current, ids.current, values.current, blocksSnapshot, () => crypto.randomUUID());
+  }
+  const blockIds = values.current === blocksSnapshot ? ids.current : plan.current!.diff.ids;
   const latest = useRef(params);
   latest.current = params;
   const current = useRef<CollabSession | null>(null);
@@ -181,7 +203,6 @@ export function useCollab(params: UseCollabParams) {
         ids.current = nextIds;
         values.current = blocks;
         applied.current = { blocks, title: nextTitle };
-        setBlockIds(nextIds);
         p.setBlocksSnapshot(blocks);
         p.setContent(joinBlocks(blocks));
         p.setTitle(nextTitle);
@@ -214,10 +235,10 @@ export function useCollab(params: UseCollabParams) {
 
   useEffect(() => {
     if (applied.current?.blocks === blocksSnapshot && applied.current.title === title) return;
-    const diff = reconcileBlockIds(ids.current, values.current, blocksSnapshot, () => crypto.randomUUID());
+    const { diff } = planBlockIds(plan.current, ids.current, values.current, blocksSnapshot, () => crypto.randomUUID());
+    plan.current = null;
     ids.current = diff.ids;
     values.current = blocksSnapshot;
-    setBlockIds(diff.ids);
     const session = current.current;
     if (!session?.order.length) return;
     session.transact(() => {

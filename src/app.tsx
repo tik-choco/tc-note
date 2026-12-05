@@ -25,7 +25,7 @@ import { currentNodeId } from "./lib/mistNode";
 import { extractOutline } from "./lib/outline";
 import { joinBlocks, splitBlocks } from "./lib/blocks";
 import { collectBibliography } from "./lib/bibtex";
-import { isImeComposing, isNarrowScreen, isNewNoteShortcut, newId } from "./lib/util";
+import { isImeComposing, isNarrowScreen, isNewNoteShortcut, isOutsideNoteBody, newId } from "./lib/util";
 import { importDocument } from "./lib/importDocument";
 import { startAutoImport } from "./lib/autoImport";
 import { createNoteInboxActions, noteInboxTopic } from "./lib/noteInbox";
@@ -36,7 +36,15 @@ import { subscribeNoteChanges } from "./lib/noteChanges";
 import { captureVaultLink, hasPendingVaultLink } from "./lib/vault/link";
 import { folderRestorePending } from "./lib/vault/folderLifecycle";
 import { prepareDeleteOldFolderHead, startFolderVaults } from "./lib/vault";
-import { createBlockActions } from "./lib/blockActions";
+import { createBlockActions, pendingBlockCaret } from "./lib/blockActions";
+import {
+  rangeText,
+  readCrossBlockSelection,
+  replaceBlocks,
+  replaceRange,
+  undoRangeEdit,
+  type RangeEdit,
+} from "./lib/rangeSelection";
 import { useNoteSession } from "./hooks/useNoteSession";
 import { useNoteSelection } from "./hooks/useNoteSelection";
 import { useNoteUrlSync } from "./hooks/useNoteUrlSync";
@@ -104,9 +112,9 @@ export function App() {
   const llmSettings = useLlmSettings();
   const [settingsOpen, setSettingsOpen] = useState(hasPendingVaultLink);
   const [settingsRevision, setSettingsRevision] = useState(0);
-  const [chatOpen, setChatOpen] = useState(false);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  // The chat, review, and history panels share the right-edge slot, so only
+  // one can be open at a time.
+  const [panel, setPanel] = useState<"chat" | "review" | "history" | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(() => shouldShowOnboarding());
 
   useEffect(() => {
@@ -138,38 +146,8 @@ export function App() {
     completeOnboarding(handleNewNote);
   }
 
-  // The chat, review, and history panels all dock to the same right-edge
-  // slot, so opening one closes the others rather than stacking panels
-  // visually.
-  function handleToggleChat() {
-    setChatOpen((v) => {
-      const next = !v;
-      if (next) {
-        setReviewOpen(false);
-        setHistoryOpen(false);
-      }
-      return next;
-    });
-  }
-  function handleToggleReview() {
-    setReviewOpen((v) => {
-      const next = !v;
-      if (next) {
-        setChatOpen(false);
-        setHistoryOpen(false);
-      }
-      return next;
-    });
-  }
-  function handleToggleHistory() {
-    setHistoryOpen((v) => {
-      const next = !v;
-      if (next) {
-        setChatOpen(false);
-        setReviewOpen(false);
-      }
-      return next;
-    });
+  function togglePanel(name: "chat" | "review" | "history") {
+    setPanel((current) => (current === name ? null : name));
   }
   const { activeId, title, content, blocksSnapshot, activeBlockIndex, setActiveBlockIndex } = session;
   useEffect(() => setMeetingShareDraft(null), [activeId]);
@@ -445,10 +423,14 @@ export function App() {
     if (metas.some((meta) => meta.id === activeId)) session.startNewNote();
     noteSelection.clear();
 
+    const openId = metas.find((meta) => meta.id === activeId)?.id;
     showToast(t("app.notesDeleted", { count: metas.length }), () => {
+      const onBlank = !listNotes().some((note) => note.id === activeIdRef.current);
       metas.forEach((meta) => restoreNote(meta));
       setNotes(listNotes());
       schedulePublishNoteDocIndex();
+      // Bring back the note the user was reading, unless they have moved on.
+      if (openId && onBlank) void selectNoteRef.current(openId);
     });
   }
 
@@ -479,15 +461,18 @@ export function App() {
     const meta = notes.find((n) => n.id === id);
     if (!meta) return;
 
+    const wasOpen = id === activeId;
     deleteNote(id);
     setNotes(listNotes());
     schedulePublishNoteDocIndex();
-    if (id === activeId) session.startNewNote();
+    if (wasOpen) session.startNewNote();
 
     showToast(t("app.noteDeleted", { name: name || t("pageTitle.placeholder") }), () => {
+      const onBlank = !listNotes().some((note) => note.id === activeIdRef.current);
       restoreNote(meta);
       setNotes(listNotes());
       schedulePublishNoteDocIndex();
+      if (wasOpen && onBlank) void selectNoteRef.current(id);
     });
   }
 
@@ -631,6 +616,8 @@ export function App() {
   }
 
   function handleActivateBlock(index: number) {
+    // A click or key activation places its own caret.
+    pendingBlockCaret.target = null;
     setSelectedBlocks(new Set());
     selectionAnchorRef.current = index;
     selectionFocusRef.current = index;
@@ -641,11 +628,52 @@ export function App() {
   // re-anchor block selection on whichever block now holds the caret, so a
   // following Shift+Arrow extends from there rather than from wherever the
   // caret happened to be before.
-  function handleNavigateBlock(index: number, direction: 1 | -1, column: number): boolean {
-    if (!blockActions.focusAdjacentBlock(index, direction, column)) return false;
+  function handleNavigateBlock(index: number, direction: 1 | -1, column: number, x?: number): boolean {
+    // Above the first block is the title.
+    if (index === 0 && direction === -1) {
+      const input = session.titleInputRef.current;
+      if (!input) return false;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+      return true;
+    }
+    if (!blockActions.focusAdjacentBlock(index, direction, column, x)) return false;
     selectionAnchorRef.current = index + direction;
     selectionFocusRef.current = index + direction;
     return true;
+  }
+
+  function handleEnterBody() {
+    handleActivateBlock(0);
+    pendingBlockCaret.target = { index: 0, caret: 0 };
+  }
+
+  // Puts the caret in a block after a block selection is dismissed by a key.
+  function editBlockAt(index: number, caret: number) {
+    handleActivateBlock(index);
+    pendingBlockCaret.target = { index, caret };
+  }
+
+  // Applies a delete or paste over a selection that covered blocks `from`–`to`.
+  function applyRangeEdit(result: RangeEdit, from: number, to: number) {
+    const noteId = activeId;
+    const before = blocksSnapshot;
+    session.setBlocksSnapshot(result.blocks);
+    session.setContent(joinBlocks(result.blocks));
+    window.getSelection()?.removeAllRanges();
+    editBlockAt(result.activeIndex, result.caret);
+    showToast(t("app.blocksDeleted", { count: to - from + 1 }), () => {
+      if (activeIdRef.current !== noteId) return;
+      const restored = undoRangeEdit(blocksSnapshotRef.current, before, result.blocks, { from, to });
+      setActiveBlockIndex(null);
+      session.setBlocksSnapshot(restored);
+      session.setContent(joinBlocks(restored));
+    });
+  }
+
+  function crossBlockSelection() {
+    const editor = document.querySelector<HTMLElement>(".block-editor");
+    return editor ? readCrossBlockSelection(editor, blocksSnapshot) : null;
   }
 
   function handleShiftSelectBlock(index: number) {
@@ -731,7 +759,9 @@ export function App() {
         clearBlockSelection();
         return;
       }
-      if (activeBlockIndex !== null) return;
+      // Keys typed in a field, dialog or side panel belong to it, not to the
+      // note's block selection.
+      if (activeBlockIndex !== null || isOutsideNoteBody(e.target)) return;
       if ((e.ctrlKey || e.metaKey) && e.key === "a") {
         e.preventDefault();
         selectAllBlocks();
@@ -752,7 +782,32 @@ export function App() {
         selectBlockRange(anchor, nextFocus);
         return;
       }
-      if (selectedBlocks.size === 0) return;
+      if (selectedBlocks.size === 0) {
+        if (e.key !== "Delete" && e.key !== "Backspace") return;
+        const range = crossBlockSelection();
+        if (!range) return;
+        e.preventDefault();
+        applyRangeEdit(replaceRange(blocksSnapshot, range), range.start.index, range.end.index);
+        return;
+      }
+      // Plain arrows and Enter return from block selection to typing, the way
+      // they collapse a text selection.
+      // (A focused block that already handled the key wins.)
+      if (!e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        const first = Math.min(...selectedBlocks);
+        const last = Math.max(...selectedBlocks);
+        const onControl = e.target instanceof Element && !!e.target.closest("button, a, summary");
+        if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          editBlockAt(first, 0);
+          return;
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowRight" || (e.key === "Enter" && !onControl)) {
+          e.preventDefault();
+          editBlockAt(last, blocksSnapshot[last]?.length ?? 0);
+          return;
+        }
+      }
       if ((e.ctrlKey || e.metaKey) && e.key === "c") {
         e.preventDefault();
         copySelectedBlocksToClipboard();
@@ -768,10 +823,47 @@ export function App() {
         deleteSelectedBlocks();
       }
     }
+    // Copy and cut of a mouse selection spanning blocks yield markdown, and
+    // pasting replaces it (or the selected blocks).
+    function onCopyOrCut(e: ClipboardEvent) {
+      if (activeBlockIndex !== null || isOutsideNoteBody(e.target)) return;
+      const range = crossBlockSelection();
+      if (!range || !e.clipboardData) return;
+      e.preventDefault();
+      const text = rangeText(blocksSnapshot, range);
+      e.clipboardData.setData("text/plain", text);
+      e.clipboardData.setData("text/markdown", text);
+      if (e.type === "cut") {
+        applyRangeEdit(replaceRange(blocksSnapshot, range), range.start.index, range.end.index);
+      }
+    }
+    function onPaste(e: ClipboardEvent) {
+      if (activeBlockIndex !== null || isOutsideNoteBody(e.target)) return;
+      const text = e.clipboardData?.getData("text/plain");
+      if (!text) return;
+      if (selectedBlocks.size > 0) {
+        e.preventDefault();
+        const indices = Array.from(selectedBlocks);
+        applyRangeEdit(replaceBlocks(blocksSnapshot, indices, text), Math.min(...indices), Math.max(...indices));
+        return;
+      }
+      const range = crossBlockSelection();
+      if (!range) return;
+      e.preventDefault();
+      applyRangeEdit(replaceRange(blocksSnapshot, range, text), range.start.index, range.end.index);
+    }
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("copy", onCopyOrCut);
+    document.addEventListener("cut", onCopyOrCut);
+    document.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("copy", onCopyOrCut);
+      document.removeEventListener("cut", onCopyOrCut);
+      document.removeEventListener("paste", onPaste);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBlocks, activeBlockIndex, blocksSnapshot]);
+  }, [selectedBlocks, activeBlockIndex, blocksSnapshot, activeId, t]);
 
   function handleEscalateSelectAll() {
     session.setActiveBlockIndex(null);
@@ -785,6 +877,8 @@ export function App() {
   function handleCanvasClick(e: JSX.TargetedMouseEvent<HTMLDivElement>) {
     const target = e.target as HTMLElement;
     if (target !== e.currentTarget && !target.classList.contains("block-editor")) return;
+    // A drag-selection released over empty space ends in a click too.
+    if (window.getSelection()?.isCollapsed === false) return;
     clearBlockSelection();
     const last = blocksSnapshot[blocksSnapshot.length - 1];
     if (last !== undefined && last.trim() === "") {
@@ -907,12 +1001,14 @@ export function App() {
           onCollabJoinById={handleCollabJoinById}
           onCollabUpdateUser={collab.updateUser}
           onOpenSettings={() => setSettingsOpen(true)}
-          chatOpen={chatOpen}
-          onToggleChat={handleToggleChat}
-          reviewOpen={reviewOpen}
-          onToggleReview={handleToggleReview}
-          historyOpen={historyOpen}
-          onToggleHistory={handleToggleHistory}
+          onNewNote={handleNewNote}
+          onFullSearch={() => setSearchMode("full")}
+          chatOpen={panel === "chat"}
+          onToggleChat={() => togglePanel("chat")}
+          reviewOpen={panel === "review"}
+          onToggleReview={() => togglePanel("review")}
+          historyOpen={panel === "history"}
+          onToggleHistory={() => togglePanel("history")}
           onShareMeeting={activeMeta && isMeetingInboxNote(activeMeta.id) && content.trim() &&
             session.status !== "loading" && !session.status.startsWith("load-error:")
             ? () => setMeetingShareDraft({ noteId: activeId, title: title.trim() || activeMeta.title, markdown: content })
@@ -957,11 +1053,14 @@ export function App() {
             blockIds={collab.blockIds}
             activeBlockIndex={activeBlockIndex}
             onActivate={handleActivateBlock}
+            onEnterBody={handleEnterBody}
             onChange={blockActions.updateBlock}
             onDeactivate={blockActions.deactivateBlock}
             onAddBlock={blockActions.addBlockAtEnd}
             onSplit={blockActions.splitBlockAtCursor}
             onMergeIntoPrevious={blockActions.mergeIntoPrevious}
+            onMergeNext={blockActions.mergeNext}
+            onSelectRange={selectBlockRange}
             onInsertAfter={blockActions.insertBlockAfter}
             onInsertBlocksAfter={blockActions.insertBlocksAfter}
             onFileTooLarge={(name) => showToast(t("blockEditor.fileTooLarge", { name }))}
@@ -1005,13 +1104,7 @@ export function App() {
           if (task.noteId && task.noteId !== activeId && notes.some((n) => n.id === task.noteId)) {
             handleSelectNote(task.noteId);
           }
-          if (task.kind === "review") {
-            setReviewOpen(true);
-            setChatOpen(false);
-          } else if (task.kind === "chat") {
-            setChatOpen(true);
-            setReviewOpen(false);
-          }
+          if (task.kind === "review" || task.kind === "chat") setPanel(task.kind);
         }}
       />
 
@@ -1033,32 +1126,32 @@ export function App() {
 
       {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} />}
 
-      {chatOpen && (
+      {panel === "chat" && (
         <LlmChatPanel
           net={llmNet}
           noteId={activeId ?? undefined}
           noteTitle={title}
           noteText={content}
-          onClose={() => setChatOpen(false)}
+          onClose={() => setPanel(null)}
         />
       )}
 
-      {reviewOpen && (
+      {panel === "review" && (
         <ReviewPanel
           net={llmNet}
           noteId={activeId ?? undefined}
           noteTitle={title}
           noteText={content}
           language={language}
-          onClose={() => setReviewOpen(false)}
+          onClose={() => setPanel(null)}
         />
       )}
 
-      {historyOpen && (
+      {panel === "history" && (
         <HistoryPanel
           noteId={activeId}
           status={session.status}
-          onClose={() => setHistoryOpen(false)}
+          onClose={() => setPanel(null)}
           onRestore={handleRestoreVersion}
           onRestoreFailed={handleRestoreVersionFailed}
         />

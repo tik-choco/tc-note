@@ -1,3 +1,4 @@
+import { mergeBlockText, scaffoldCaret, splitBlockText } from "./blockEditing";
 import { insertPasteAtCursor, joinBlocks, splitBlocks, type PastePayload } from "./blocks";
 
 // Cross-block caret hand-off: whenever an action activates a *different*
@@ -5,7 +6,11 @@ import { insertPasteAtCursor, joinBlocks, splitBlocks, type PastePayload } from 
 // Enter-split, Backspace-merge), that new instance can't be positioned
 // inline — the action records the target (block index + offset) here and
 // LivePreviewEditor consumes it once as it activates (see LivePreviewEditor.tsx).
-export const pendingBlockCaret: { target: { index: number; caret: number } | null } = { target: null };
+// Vertical arrow moves also pass the caret's screen `x`, so the editor can land
+// under the same spot on the target's first or last visual line.
+export const pendingBlockCaret: {
+  target: { index: number; caret: number; x?: number; edge?: "first" | "last" } | null;
+} = { target: null };
 
 // Builds the handlers the block editor needs (edit/activate/jump), closed
 // over the current block state. Plain closures rather than a hook — nothing
@@ -79,16 +84,14 @@ export function createBlockActions(state: {
       setActiveBlockIndex(result.activeIndex);
       return;
     }
-    const block = blocksSnapshot[index];
-    const before = block.slice(0, cursor);
-    const after = block.slice(cursor);
+    const { before, after, caret } = splitBlockText(blocksSnapshot[index], cursor);
     const next = blocksSnapshot.slice();
     next.splice(index, 1, before, after);
     setBlocksSnapshot(next);
     setContent(joinBlocks(next));
     // The new block is "after" — the text past the split point — so the
     // caret belongs at its very start, right where Enter was pressed.
-    pendingBlockCaret.target = { index: index + 1, caret: 0 };
+    pendingBlockCaret.target = { index: index + 1, caret };
     setActiveBlockIndex(index + 1);
   }
 
@@ -97,15 +100,37 @@ export function createBlockActions(state: {
   function mergeIntoPrevious(index: number) {
     if (index === 0) return;
     const prev = blocksSnapshot[index - 1];
-    const current = blocksSnapshot[index];
+    const merged = mergeBlockText(prev, blocksSnapshot[index]);
+    if (merged) {
+      const next = blocksSnapshot.slice();
+      next.splice(index - 1, 2, merged.text);
+      setBlocksSnapshot(next);
+      setContent(joinBlocks(next));
+    }
+    // The merge boundary — end of what used to be `prev` — is where the
+    // caret was sitting when Backspace triggered the merge. A code block or
+    // table is left intact and only receives the caret.
+    pendingBlockCaret.target = { index: index - 1, caret: merged ? merged.caret : prev.length };
+    setActiveBlockIndex(index - 1);
+  }
+
+  // Delete at the very end of a block pulls the next block up into it.
+  function mergeNext(index: number) {
+    if (index >= blocksSnapshot.length - 1) return;
+    const merged = mergeBlockText(blocksSnapshot[index], blocksSnapshot[index + 1]);
+    if (!merged) {
+      pendingBlockCaret.target = { index: index + 1, caret: 0 };
+      setActiveBlockIndex(index + 1);
+      return;
+    }
     const next = blocksSnapshot.slice();
-    next.splice(index - 1, 2, prev + current);
+    next.splice(index, 2, merged.text);
     setBlocksSnapshot(next);
     setContent(joinBlocks(next));
-    // The merge boundary — end of what used to be `prev` — is where the
-    // caret was sitting when Backspace triggered the merge.
-    pendingBlockCaret.target = { index: index - 1, caret: prev.length };
-    setActiveBlockIndex(index - 1);
+    // An empty block deleted from its end disappears and the next one takes
+    // over its index, which needs a caret like any other hand-off.
+    pendingBlockCaret.target = { index, caret: merged.caret };
+    setActiveBlockIndex(index);
   }
 
   // Arrow-up/down that has run out of lines inside the current block steps
@@ -116,9 +141,13 @@ export function createBlockActions(state: {
   // as far as that line's length allows, so the caret tracks roughly straight
   // down/up the page the way it would in one continuous document.
   //
+  // `x` is the caret's screen position for vertical moves; it refines the
+  // column once the target is laid out (wrapped lines, proportional glyphs).
+  // ArrowLeft/Right pass an infinite or zero column to hit the near end.
+  //
   // Returns false at the first/last block so the caller can fall back to
   // CodeMirror's own "move to start/end of doc" handling.
-  function focusAdjacentBlock(index: number, direction: 1 | -1, column: number): boolean {
+  function focusAdjacentBlock(index: number, direction: 1 | -1, column: number, x?: number): boolean {
     const target = index + direction;
     if (target < 0 || target >= blocksSnapshot.length) return false;
     const lines = blocksSnapshot[target].split("\n");
@@ -126,7 +155,9 @@ export function createBlockActions(state: {
     let caret = 0;
     for (let i = 0; i < lineIndex; i++) caret += lines[i].length + 1;
     caret += Math.min(column, lines[lineIndex].length);
-    pendingBlockCaret.target = { index: target, caret };
+    pendingBlockCaret.target = x === undefined
+      ? { index: target, caret }
+      : { index: target, caret, x, edge: direction === 1 ? "first" : "last" };
     setActiveBlockIndex(target);
     return true;
   }
@@ -138,10 +169,14 @@ export function createBlockActions(state: {
   function insertBlocksAfter(index: number, scaffolds: string[], focus: boolean) {
     if (scaffolds.length === 0) return;
     const next = blocksSnapshot.slice();
-    next.splice(index + 1, 0, ...scaffolds);
+    // Inserting from an empty line fills that line instead of leaving it behind.
+    const replace = next[index] !== undefined && next[index].trim() === "";
+    const at = replace ? index : index + 1;
+    next.splice(at, replace ? 1 : 0, ...scaffolds);
     setBlocksSnapshot(next);
     setContent(joinBlocks(next));
-    setActiveBlockIndex(focus ? index + 1 : null);
+    if (focus) pendingBlockCaret.target = { index: at, caret: scaffoldCaret(scaffolds[0]) };
+    setActiveBlockIndex(focus ? at : null);
   }
 
   function insertBlockAfter(index: number, scaffold: string, focus = true) {
@@ -189,6 +224,9 @@ export function createBlockActions(state: {
     for (let i = 0; i < blocksSnapshot.length; i++) {
       const len = blocksSnapshot[i].length;
       if (offset <= consumed + len || i === blocksSnapshot.length - 1) {
+        // Caret at the end of the target line; the editor scrolls it into view.
+        const lineEnd = blocksSnapshot[i].indexOf("\n", Math.max(0, offset - consumed));
+        pendingBlockCaret.target = { index: i, caret: lineEnd < 0 ? len : lineEnd };
         setActiveBlockIndex(i);
         return;
       }
@@ -202,6 +240,7 @@ export function createBlockActions(state: {
     addBlockAtEnd,
     splitBlockAtCursor,
     mergeIntoPrevious,
+    mergeNext,
     focusAdjacentBlock,
     insertBlockAfter,
     insertBlocksAfter,

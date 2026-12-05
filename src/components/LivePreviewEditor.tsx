@@ -17,8 +17,10 @@ import {
   type SlashItem,
   type SlashTrigger,
 } from "../lib/cm/slashMenu";
-import { insertPasteAtCursor, isInsideOpenMathFence, type PastePayload } from "../lib/blocks";
+import { insertPasteAtCursor, type PastePayload } from "../lib/blocks";
 import { pendingBlockCaret } from "../lib/blockActions";
+import { isAtBlockStart, isInsideOpenFence } from "../lib/blockEditing";
+import { isTableMarkdown } from "../lib/table";
 import { INSERT_OPTIONS, resolveScaffold } from "../lib/blockScaffolds";
 import { useT } from "../hooks/useAppSettings";
 import { SelectionToolbar } from "./SelectionToolbar";
@@ -188,6 +190,26 @@ function extractClipboardImage(data: DataTransfer): File | null {
   return null;
 }
 
+// Applies a caret another action left for this block (split, merge, arrow
+// move) and brings it into view — focusing CodeMirror alone never scrolls.
+function applyPendingCaret(view: EditorView, index: number): void {
+  const target = pendingBlockCaret.target;
+  if (!target || target.index !== index) return;
+  pendingBlockCaret.target = null;
+  let caret = Math.min(target.caret, view.state.doc.length);
+  view.dispatch({ selection: { anchor: caret } });
+  if (target.x !== undefined && target.edge) {
+    // Refine to the same screen position on the first/last *visual* line.
+    const edge = view.coordsAtPos(target.edge === "first" ? 0 : view.state.doc.length);
+    if (edge) {
+      caret = view.posAtCoords({ x: target.x, y: (edge.top + edge.bottom) / 2 }, false);
+      const goal = target.x - view.contentDOM.getBoundingClientRect().left;
+      view.dispatch({ selection: EditorSelection.create([EditorSelection.cursor(caret, 0, undefined, goal)]) });
+    }
+  }
+  view.dispatch({ effects: EditorView.scrollIntoView(caret, { y: "nearest", yMargin: 48 }) });
+}
+
 type Props = {
   wikiTitles?: readonly string[];
   /** This block's position, used to claim a pending multi-block-paste caret. */
@@ -198,6 +220,8 @@ type Props = {
   onChange: (value: string) => void;
   onSplit: (cursor: number, paste?: PastePayload) => void;
   onMergeIntoPrevious: () => void;
+  /** Delete at the very end of the block. */
+  onMergeNext?: () => void;
   /** Ctrl+V of a screenshot (or other clipboard image) — see handlePaste's
    *  image branch below. Forwarded up through Block to BlockEditor, which
    *  owns the actual embed pipeline. */
@@ -205,9 +229,10 @@ type Props = {
   onDeactivate: (options?: { skipPrune?: boolean }) => void;
   onEscalateSelectAll?: () => void;
   onExtendBlockSelection?: (direction: 1 | -1) => void;
-  /** Arrow-up/down past this block's first/last line — move the caret into
-   *  the adjacent block at roughly `column`. False if there is no such block. */
-  onNavigateBlock?: (direction: 1 | -1, column: number) => boolean;
+  /** Arrow keys past this block's edge — move the caret into the adjacent
+   *  block (`x` is the screen position to keep on vertical moves). False if
+   *  there is no such block. */
+  onNavigateBlock?: (direction: 1 | -1, column: number, x?: number) => boolean;
 };
 
 // CodeMirror 6 editing surface for the active block. Same behaviors as the old
@@ -279,8 +304,11 @@ export function LivePreviewEditor(props: Props) {
       view.dispatch(state.update({ changes: { from: line.from, to: line.to, insert: "" } }));
       return true;
     }
-    // Keep list items and open $$…$$ math within one block: a plain newline.
-    if (LIST_LINE.test(line.text) || isInsideOpenMathFence(state.doc.sliceString(0, head))) {
+    // Keep list items, tables and open code/math fences within one block: a
+    // plain newline. Enter on an empty last line still leaves a table.
+    const leavingTable = head === state.doc.length && line.text === "";
+    if (LIST_LINE.test(line.text) || isInsideOpenFence(state.doc.sliceString(0, head)) ||
+        (!leavingTable && isTableMarkdown(state.doc.toString()))) {
       view.dispatch(state.replaceSelection("\n"));
       return true;
     }
@@ -318,7 +346,29 @@ export function LivePreviewEditor(props: Props) {
       if (!from || !to || Math.abs(from.top - to.top) > 1) return false;
     }
     const line = view.state.doc.lineAt(range.head);
-    return cb.current.onNavigateBlock?.(direction, range.head - line.from) ?? false;
+    // The goal column survives passing through shorter lines and blocks.
+    const x = range.goalColumn !== undefined
+      ? view.contentDOM.getBoundingClientRect().left + range.goalColumn
+      : view.coordsAtPos(range.head)?.left;
+    return cb.current.onNavigateBlock?.(direction, range.head - line.from, x) ?? false;
+  }
+
+  // Left at the start / Right at the end continue into the neighbouring block.
+  function handleArrowHorizontal(view: EditorView, direction: 1 | -1): boolean {
+    if (view.composing) return false;
+    const range = view.state.selection.main;
+    if (!range.empty) return false;
+    const doc = view.state.doc.toString();
+    if (direction === -1 ? !isAtBlockStart(doc, range.head) : range.head !== doc.length) return false;
+    return cb.current.onNavigateBlock?.(direction, direction === 1 ? 0 : Infinity) ?? false;
+  }
+
+  function handleDeleteForward(view: EditorView): boolean {
+    if (view.composing) return false;
+    const range = view.state.selection.main;
+    if (!range.empty || range.head !== view.state.doc.length || !cb.current.onMergeNext) return false;
+    cb.current.onMergeNext();
+    return true;
   }
 
   function handleSlashEscape(): boolean {
@@ -415,7 +465,9 @@ export function LivePreviewEditor(props: Props) {
     const rawMode = shiftPasteRef.current;
     shiftPasteRef.current = false;
     const docText = view.state.doc.toString();
-    const result = insertPasteAtCursor([docText], 0, m.from, m.to, pasted, { splitIntoBlocks: !rawMode });
+    // Blank lines pasted into a code or math fence belong to that fence.
+    const split = !rawMode && !isInsideOpenFence(docText.slice(0, m.from));
+    const result = insertPasteAtCursor([docText], 0, m.from, m.to, pasted, { splitIntoBlocks: split });
     if (result.blocks.length === 1) {
       const value = result.blocks[0];
       view.dispatch({
@@ -433,16 +485,9 @@ export function LivePreviewEditor(props: Props) {
     const host = hostRef.current;
     if (!host) return;
 
-    // Initial caret: a split/merge/paste reflow hands its target here;
-    // otherwise the click that activated the block, else the end of the text.
-    let caret: number;
-    const target = pendingBlockCaret.target;
-    if (target && target.index === cb.current.index) {
-      caret = target.caret;
-      pendingBlockCaret.target = null;
-    } else {
-      caret = cb.current.pendingCaretRef.current ?? cb.current.text.length;
-    }
+    // Initial caret: the click that activated the block, else the end of the
+    // text. A split/merge/arrow hand-off overrides it once mounted.
+    const caret = cb.current.pendingCaretRef.current ?? cb.current.text.length;
     cb.current.pendingCaretRef.current = null;
     const anchor = Math.min(caret, cb.current.text.length);
 
@@ -488,6 +533,9 @@ export function LivePreviewEditor(props: Props) {
             { key: "#", run: cycleHeading },
             { key: "ArrowDown", run: (v) => handleArrowVertical(v, 1) },
             { key: "ArrowUp", run: (v) => handleArrowVertical(v, -1) },
+            { key: "ArrowLeft", run: (v) => handleArrowHorizontal(v, -1) },
+            { key: "ArrowRight", run: (v) => handleArrowHorizontal(v, 1) },
+            { key: "Delete", run: handleDeleteForward },
             { key: "Escape", run: handleSlashEscape },
             { key: "Shift-ArrowDown", run: handleShiftDown },
             { key: "Shift-ArrowUp", run: handleShiftUp },
@@ -550,6 +598,12 @@ export function LivePreviewEditor(props: Props) {
       });
     }
   }, [props.text]);
+
+  // Runs after the text is reconciled, both on mount and when an action keeps
+  // this editor mounted but moves its caret (Delete-merge, heading split).
+  useLayoutEffect(() => {
+    if (viewRef.current) applyPendingCaret(viewRef.current, props.index);
+  });
 
   return (
     <>

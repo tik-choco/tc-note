@@ -8,6 +8,7 @@ import { CollabButton } from "../CollabButton";
 import { EditorToolbar } from "../EditorToolbar";
 import { FolderShareButton } from "../FolderShareButton";
 import { StopSharingButton } from "../FolderActions";
+import { ToolbarMenu } from "../ToolbarMenu";
 
 let language: Language;
 
@@ -69,6 +70,8 @@ function namedButtons(tree: unknown, count: number) {
         visit(CollabButton(node.props as unknown as Parameters<typeof CollabButton>[0]));
       } else if (node.type === StopSharingButton) {
         visit(StopSharingButton(node.props as unknown as Parameters<typeof StopSharingButton>[0]));
+      } else if (node.type === ToolbarMenu) {
+        visit(ToolbarMenu(node.props as unknown as Parameters<typeof ToolbarMenu>[0]));
       } else {
         if (node.type === "button" || node.props.role === "button") {
           const label = node.props["aria-label"];
@@ -102,6 +105,7 @@ const toolbarProps = {
   onCollabShare: noop, onCollabLeave: noop, onCollabJoinById: join, onCollabUpdateUser: noop,
   onOpenSettings: noop, chatOpen: false, onToggleChat: noop, reviewOpen: false,
   onToggleReview: noop, historyOpen: false, onToggleHistory: noop,
+  onNewNote: noop, onFullSearch: noop,
 } satisfies Omit<Parameters<typeof EditorToolbar>[0], "status">;
 
 it("offers an accessible Retry action when saving fails", () => {
@@ -109,7 +113,7 @@ it("offers an accessible Retry action when saving fails", () => {
   const onRetrySave = vi.fn();
   const tree = EditorToolbar({ ...toolbarProps, status: "save-error:disk full", onRetrySave });
   expect(childText(tree)).toContain("Your edits are still in the editor.");
-  const retry = namedButtons(tree, 10).find(({ name }) => name === "Retry");
+  const retry = namedButtons(tree, 6).find(({ name }) => name === "Retry");
   expect(retry).toBeDefined();
   retry?.onClick?.();
   expect(onRetrySave).toHaveBeenCalledTimes(1);
@@ -118,7 +122,7 @@ it("offers an accessible Retry action when saving fails", () => {
 it("does not offer a save retry for a load error", () => {
   language = "en";
   const tree = EditorToolbar({ ...toolbarProps, status: "load-error:unavailable" });
-  expect(checkButtons(tree, 9)).not.toContain("Retry");
+  expect(checkButtons(tree, 5)).not.toContain("Retry");
 });
 
 afterEach(() => {
@@ -130,9 +134,28 @@ describe.each(["ja", "en", "zh"] as const)("button names in %s", (locale) => {
 
   it.each([true, false])("names every toolbar button with sidebar open = %s", (sidebarOpen) => {
     language = locale;
-    const labels = checkButtons(EditorToolbar({ ...toolbarProps, sidebarOpen, status: "saved" }), 9);
+    const labels = checkButtons(EditorToolbar({ ...toolbarProps, sidebarOpen, status: "saved" }), 5);
     expect(labels).toContain(t("wiki.quickSwitcher"));
+    expect(labels).toContain(t("noteList.moreActions"));
     expect(labels[0]).toBe(t(sidebarOpen ? "editorToolbar.toggleSidebar.hide" : "editorToolbar.toggleSidebar.show"));
+  });
+
+  it("names every item of the open toolbar menu and runs the chosen action", () => {
+    language = locale;
+    const onToggleHistory = vi.fn();
+    const tree = EditorToolbar({ ...toolbarProps, onToggleHistory, status: "saved" });
+    const menu = (tree.props.children as unknown[]).find(
+      (child): child is Element => isElement(child) && child.type === ToolbarMenu,
+    )!;
+    vi.mocked(useState).mockReturnValueOnce([true, noop]);
+    // Rendering the menu itself consumes the open state queued above.
+    const items = namedButtons(ToolbarMenu(menu.props as unknown as Parameters<typeof ToolbarMenu>[0]), 8);
+    expect(items.map(({ name }) => name.trim())).toEqual([
+      "noteList.moreActions", "sidebar.newNote", "shortcutsModal.globalSearch", "editorToolbar.chatTitle",
+      "editorToolbar.reviewTitle", "history.open", "editorToolbar.themeToggle.toDark", "settings.title",
+    ].map((key) => t(key as TranslationKey)));
+    items[5].onClick?.();
+    expect(onToggleHistory).toHaveBeenCalledTimes(1);
   });
 
   it.each([null, "room"])("names every collaboration button with room %s", (roomId) => {

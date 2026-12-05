@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { CollabSession } from "../../lib/collab";
-import { preserveActiveEdit, replayJoinEdits } from "../useCollab";
+import { planBlockIds, preserveActiveEdit, replayJoinEdits } from "../useCollab";
+
+describe("planBlockIds", () => {
+  it("gives a split block the same ids while rendering and when writing them", () => {
+    let count = 0;
+    const makeId = () => `new-${++count}`;
+    const ids = ["id-ab", "id-c"];
+    const next = ["a", "b", "c"];
+    const rendered = planBlockIds(null, ids, ["ab", "c"], next, makeId);
+    const written = planBlockIds(rendered, ids, ["ab", "c"], next, makeId);
+    expect(written).toBe(rendered);
+    expect(written.diff.ids).toEqual(["new-1", "new-2", "id-c"]);
+  });
+
+  it("recomputes once the ids it was based on have been replaced", () => {
+    const next = ["a"];
+    const first = planBlockIds(null, ["id-a"], ["a"], next, () => "x");
+    expect(planBlockIds(first, ["remote-a"], ["a"], next, () => "y").diff.ids).toEqual(["remote-a"]);
+  });
+});
 
 // The active-block preservation rule a remote doc update goes through in
 // applyDocToLocalState. The hook itself can't be rendered under this project's
