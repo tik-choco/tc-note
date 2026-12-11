@@ -71,6 +71,11 @@ export function EditorToolbar(props: {
 
   const sidebarLabel = t(sidebarOpen ? "editorToolbar.toggleSidebar.hide" : "editorToolbar.toggleSidebar.show");
 
+  // The retry banner is deliberately plain-language; keep the underlying cause
+  // reachable (hover/long-press) so a failed save can be diagnosed and reported.
+  const errorDetail = isSaveError
+    ? t("editorToolbar.status.saveError", { detail: status.slice("save-error:".length) })
+    : undefined;
   let displayStatus = "";
   if (status === "saving") displayStatus = t("editorToolbar.status.saving");
   else if (status === "loading") displayStatus = t("editorToolbar.status.loading");
@@ -140,7 +145,7 @@ export function EditorToolbar(props: {
             a nested role="alert" would double-announce the error. */}
         <span role="status" aria-live="polite">
           {isSaving && <span class="status">{displayStatus}</span>}
-          {isError && <span class="status status--error">{displayStatus}</span>}
+          {isError && <span class="status status--error" title={errorDetail}>{displayStatus}</span>}
           {isSaved && (
             <span class="status status--ok" title={t("editorToolbar.status.saved")} aria-label={t("editorToolbar.status.saved")}>
               <Icon name="check" size={15} />

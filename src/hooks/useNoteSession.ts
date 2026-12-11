@@ -175,6 +175,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
       }, SAVED_INDICATOR_MS);
       return true;
     } catch (err) {
+      console.error("tc-note: save failed", err);
       setStatus(`save-error:${String(err)}`);
       return false;
     }
