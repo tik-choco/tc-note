@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from "preact/hooks";
 import {
   DEFAULT_LAYOUT,
+  UNDERSTANDING_LAYOUT,
   hasWindow,
+  insertWindow,
   loadWindowLayout,
   moveWindow,
   openWindow,
@@ -10,25 +12,36 @@ import {
   setRatio,
   swapWindows,
   type BarPosition,
+  type NotePaneId,
   type WindowId,
   type WindowLayoutState,
   type WindowMove,
+  type WindowSide,
 } from "../lib/windowLayout";
 
-type State = WindowLayoutState & { maximized: WindowId | null };
+type State = WindowLayoutState & {
+  maximized: WindowId | null;
+  /** The arrangement to return to while understanding mode is on. */
+  before: WindowLayoutState["tree"] | undefined;
+};
 
 export function useWindowLayout() {
-  const [state, setState] = useState<State>(() => ({ ...loadWindowLayout(), maximized: null }));
+  const [state, setState] = useState<State>(() => ({ ...loadWindowLayout(), maximized: null, before: undefined }));
   const current = useRef(state);
   // The arrangement each window was closed from, so that closing and reopening
   // one puts everything back as long as nothing else has moved since.
   const closed = useRef(new Map<WindowId, { before: State["tree"]; after: State["tree"] }>());
 
   const actions = useMemo(() => {
+    // A reload during understanding mode comes back to the usual arrangement.
+    function save({ tree, bar, before }: State): void {
+      saveWindowLayout({ tree: before === undefined ? tree : before, bar });
+    }
+
     function update(next: State, persist = true): void {
       current.current = next;
       setState(next);
-      if (persist) saveWindowLayout(next);
+      if (persist) save(next);
     }
 
     function open(id: WindowId): void {
@@ -63,12 +76,25 @@ export function useWindowLayout() {
       open,
       close,
       swap: (first: WindowId, second: WindowId) => updateTree(swapWindows(current.current.tree, first, second)),
+      /** Puts a closed window on one side of an open one. */
+      split: (at: WindowId, id: WindowId, side: WindowSide) => updateTree(insertWindow(current.current.tree, at, id, side)),
+      setUnderstanding(pane: NotePaneId | null) {
+        const state = current.current;
+        if (pane) {
+          // Another pane takes the paper's place; "note" itself stays closed meanwhile.
+          const tree = pane === "note" ? UNDERSTANDING_LAYOUT
+            : removeWindow(insertWindow(UNDERSTANDING_LAYOUT, "note", pane, "left"), "note");
+          update({ ...state, tree, maximized: null, before: state.before === undefined ? state.tree : state.before });
+        } else if (state.before !== undefined) {
+          update({ ...state, tree: state.before, maximized: null, before: undefined });
+        }
+      },
       move: (id: WindowId, target: WindowMove) => updateTree(moveWindow(current.current.tree, id, target)),
       setRatio(path: string, ratio: number, persist = false) {
         const before = current.current;
         const tree = setRatio(before.tree, path, ratio);
         if (tree !== before.tree) update({ ...before, tree }, persist);
-        else if (persist) saveWindowLayout(before);
+        else if (persist) save(before);
       },
       setBar(bar: BarPosition) {
         const before = current.current;
@@ -80,9 +106,9 @@ export function useWindowLayout() {
           update({ ...before, maximized: before.maximized === id ? null : id }, false);
         }
       },
-      reset: () => update({ ...DEFAULT_LAYOUT, maximized: null }),
+      reset: () => update({ ...DEFAULT_LAYOUT, maximized: null, before: undefined }),
     };
   }, []);
 
-  return { ...state, ...actions };
+  return { ...state, understanding: state.before !== undefined, ...actions };
 }

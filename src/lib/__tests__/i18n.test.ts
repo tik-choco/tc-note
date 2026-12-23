@@ -1,14 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { translate, translationKeys } from "../i18n";
+import { dictionaries, translate, translationKeys } from "../i18n";
 import { LANGUAGES } from "../appSettings";
-import { zh } from "../locales/zh";
-import { zhHant } from "../locales/zh-Hant";
 import { LANGUAGE_LABELS } from "../../components/LanguagePicker";
-import { es } from "../locales/es";
-import { fr } from "../locales/fr";
-import { de } from "../locales/de";
-import { ko } from "../locales/ko";
-import { pt } from "../locales/pt";
 
 // A superset of every interpolation field any Entry function reads, so every
 // key can be rendered in every language to prove none throws or returns blank.
@@ -27,11 +20,19 @@ const SAMPLE_PARAMS = {
   shortcut: "Alt+N",
   a: 1,
   b: 2,
+  date: "2026-01-02",
+  week: 3,
+  range: "1/12-1/18",
+  score: 72,
+  page: 4,
+  pages: 12,
+  done: 1,
+  total: 3,
+  from: "A",
+  to: "B",
 };
 
 describe("i18n coverage", () => {
-  const dictionaries = { "zh-CN": zh, "zh-TW": zhHant, es, fr, de, ko, pt };
-
   for (const lang of LANGUAGES) {
     it(`renders every key in "${lang}" as a non-empty string`, () => {
       for (const key of translationKeys) {

@@ -7,6 +7,7 @@ import { useOverlayDismiss } from "../hooks/useOverlayDismiss";
 import { aiSettingsMessages, aiSettingsLocale } from "../lib/aiSettingsMessages";
 import { AppSettingsPanel } from "./AppSettingsPanel";
 import { AgentToolsSettingsPlaceholder } from "./AgentToolsSettings";
+import { hasPendingVaultLink } from "../lib/vault/link";
 import { Icon } from "./Icon";
 
 export type SettingsTab = "display" | "connection" | "tasks" | "sharing";
@@ -17,12 +18,16 @@ export type SettingsModalProps = {
   initialTab?: SettingsTab;
 };
 
+type Tab = typeof TABS[number][0];
+const TABS = [["ai", null], ["protection", "storageProtection.section"], ["general", "settings.tab.display"]] as const;
+
 export function SettingsModal(props: SettingsModalProps) {
   const t = useT();
   const { language } = useAppSettings();
   const locale = aiSettingsLocale(language);
   const copy = aiSettingsMessages[locale];
-  const [display, setDisplay] = useState(props.initialTab === undefined || props.initialTab === "display");
+  // A vault link opened from outside is confirmed under data protection.
+  const [tab, setTab] = useState<Tab>(() => (hasPendingVaultLink() ? "protection" : props.initialTab === "display" ? "general" : "ai"));
   const modalRef = useModalA11y(props.onClose, {
     initialFocus: () => document.querySelector<HTMLButtonElement>(".settings-tabs [aria-selected=true]"),
     portalSelector: ".mistai-surface:not(.mistai-settings):not([inert])",
@@ -36,13 +41,16 @@ export function SettingsModal(props: SettingsModalProps) {
           <button type="button" class="icon-btn" onClick={props.onClose} aria-label={t("appSettings.close")}><Icon name="close" /></button>
         </div>
         <div class="settings-tabs" role="tablist" aria-label={t("settings.title")}>
-          <button type="button" role="tab" aria-selected={display} class={`settings-tab ${display ? "settings-tab--active" : ""}`} onClick={() => setDisplay(true)}>{t("settings.tab.display")}</button>
-          <button type="button" role="tab" aria-selected={!display} class={`settings-tab ${!display ? "settings-tab--active" : ""}`} onClick={() => setDisplay(false)}>AI</button>
+          {TABS.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} class={`settings-tab ${tab === id ? "settings-tab--active" : ""}`} onClick={() => setTab(id)}>
+              {label ? t(label) : "AI"}
+            </button>
+          ))}
         </div>
         <div class="settings-panel" role="tabpanel">
-          {display ? <>
-            <AppSettingsPanel onClose={props.onClose} showToast={props.showToast} />
-            <AgentToolsSettingsPlaceholder />
+          {tab !== "ai" ? <>
+            <AppSettingsPanel key={tab} general={tab === "general"} onClose={props.onClose} showToast={props.showToast} />
+            {tab === "general" && <AgentToolsSettingsPlaceholder />}
           </> : <LlmSettings
             tasks={[
               { id: "default", label: copy.defaultLabel, tip: copy.defaultTip, reasoning: true },

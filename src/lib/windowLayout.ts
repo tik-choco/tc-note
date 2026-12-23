@@ -1,5 +1,13 @@
-export const WINDOW_IDS = ["files", "note", "ai", "review", "history"] as const;
+export const NOTE_PANE_IDS = ["note", "note2", "note3", "note4"] as const;
+export type NotePaneId = typeof NOTE_PANE_IDS[number];
+/** Windows the menu bar can open. The other note panes come from splitting tabs. */
+export const MENU_WINDOW_IDS = ["files", "calendar", "note", "ai", "similar", "graph", "history", "review"] as const;
+export const WINDOW_IDS = [...MENU_WINDOW_IDS, "note2", "note3", "note4"] as const;
 export type WindowId = typeof WINDOW_IDS[number];
+
+export function isNotePane(id: WindowId): id is NotePaneId {
+  return NOTE_PANE_IDS.some(pane => pane === id);
+}
 export type BarPosition = "top" | "bottom" | "left" | "right";
 export type WindowSide = "left" | "right" | "top" | "bottom";
 export type WindowDirection = "left" | "right" | "up" | "down";
@@ -16,19 +24,32 @@ export type WindowLayoutState = { tree: LayoutNode | null; bar: BarPosition };
 const FILES_RATIO = 0.18;
 const NOTE_RATIO = 0.695;
 const REVIEW_RATIO = 0.62;
+const FILES_HEIGHT = 0.64;
+const NOTE_HEIGHT = 0.66;
 export const MIN_SPLIT_RATIO = 0.1;
 export const MAX_SPLIT_RATIO = 0.9;
 export const WINDOW_LAYOUT_KEY = "tc-note:window-layout";
 
 export const DEFAULT_LAYOUT: WindowLayoutState = {
   tree: {
-    dir: "row", ratio: FILES_RATIO, a: { id: "files" },
+    dir: "row", ratio: FILES_RATIO,
+    a: { dir: "col", ratio: FILES_HEIGHT, a: { id: "files" }, b: { id: "calendar" } },
     b: {
-      dir: "row", ratio: NOTE_RATIO, a: { id: "note" },
+      dir: "row", ratio: NOTE_RATIO,
+      a: {
+        dir: "col", ratio: NOTE_HEIGHT, a: { id: "note" },
+        b: { dir: "row", ratio: 0.5, a: { id: "similar" }, b: { id: "graph" } },
+      },
       b: { dir: "col", ratio: REVIEW_RATIO, a: { id: "review" }, b: { id: "ai" } },
     },
   },
   bar: "top",
+};
+
+/** Files, paper and its understanding tree side by side. */
+export const UNDERSTANDING_LAYOUT: LayoutNode = {
+  dir: "row", ratio: FILES_RATIO, a: { id: "files" },
+  b: { dir: "row", ratio: 0.55, a: { id: "note" }, b: { id: "ai" } },
 };
 
 function clampRatio(ratio: number): number {
@@ -219,7 +240,14 @@ export function openWindow(tree: LayoutNode | null, id: WindowId): LayoutNode {
     }
     return { dir: "row", ratio: NOTE_RATIO, a: leaf, b: tree };
   }
-  if (id === "history") {
+  if (id === "calendar" && hasWindow(tree, "files")) return splitAt(tree, "files", id, "bottom", FILES_HEIGHT);
+  if (id === "calendar") return { dir: "row", ratio: FILES_RATIO, a: leaf, b: tree };
+  if (id === "similar" || id === "graph") {
+    const other = id === "graph" ? "similar" : "graph";
+    if (hasWindow(tree, other)) return splitAt(tree, other, id, id === "graph" ? "right" : "left", 0.5);
+    const above = NOTE_PANE_IDS.find(pane => hasWindow(tree, pane));
+    if (above) return splitAt(tree, above, id, "bottom", NOTE_HEIGHT);
+  } else if (id === "history") {
     // Under the taller of the two side panels, so neither gets too low to use.
     const { ai, review } = computeLayout(tree).panes;
     if (ai || review) return splitAt(tree, (review?.h ?? 0) > (ai?.h ?? 0) ? "review" : "ai", id, "bottom", 0.5);

@@ -1,7 +1,7 @@
 // Traditional Chinese (繁體中文) UI translations.
-import type { Entry, TranslationKey } from "../i18n";
+import type { Entry, BaseTranslationKey } from "../i18n";
 
-export const zhHant: Record<TranslationKey, Entry> = {
+export const zhHant: Record<BaseTranslationKey, Entry> = {
   "wiki.quickSwitcher": "打開筆記",
   "wiki.suggestions": "筆記建議",
   "wiki.titlePlaceholder": "按筆記標題搜尋",

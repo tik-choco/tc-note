@@ -69,7 +69,8 @@ export function useNoteUrlSync({ activeId, notes, selectNote }: Options) {
     const persisted = notes.some((n) => n.id === activeId);
     const nextUrl = withNoteParam(persisted ? activeId : null);
     const idChanged = prevActiveId.current !== activeId;
-    if (idChanged && !suppressPush.current) {
+    // Coming from no note at all (still loading, or a file) adds no history.
+    if (idChanged && prevActiveId.current && !suppressPush.current) {
       window.history.pushState({ noteId: activeId }, "", nextUrl);
     } else {
       window.history.replaceState({ noteId: activeId }, "", nextUrl);

@@ -30,6 +30,7 @@
     "marked-highlight": "^2.2.4",
     "marked-katex-extension": "^5.1.10",
     "mermaid": "^11.16.0",
+    "pdfjs-dist": "5.4.296",
     "preact": "^10.29.3",
     "y-protocols": "^1.0.7",
     "yjs": "^13.6.31"

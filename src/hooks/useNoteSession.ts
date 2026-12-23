@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { listNotes, loadNote, saveNote, setNoteFolder, type NoteMeta } from "../lib/mistlib";
 import { schedulePublishNoteDocIndex } from "../lib/noteDocExport";
 import { splitBlocks } from "../lib/blocks";
+import { periodicKind } from "../lib/dailyNotes";
 import { newId } from "../lib/util";
 import { canRewriteTitle, resolveWikiLink, rewriteWikiLinks } from "../lib/wikiLinks";
 import { subscribeNoteChanges } from "../lib/noteChanges";
@@ -9,6 +10,12 @@ import { subscribeNoteChanges } from "../lib/noteChanges";
 const AUTOSAVE_DELAY_MS = 800;
 const SAVED_INDICATOR_MS = 2000;
 const TITLE_MAX_LEN = 80;
+
+/** Whether the title merely repeats the first line, and so should follow it.
+ * Daily and weekly notes are found by their date, which must stay put. */
+function isAutoTitle(id: string, title: string, markdown: string): boolean {
+  return title === "" || title === "Untitled" || (periodicKind(id) === null && title === titleFromContent(markdown));
+}
 
 function titleFromContent(markdown: string): string {
   const firstLine = markdown
@@ -70,13 +77,15 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
   }, [updateContent]);
 
   useEffect(() => subscribeNoteChanges((change) => {
-    if (change.origin === "local" && !change.external) return;
+    const ownTab = change.origin === "local" && !change.external;
     const current = currentRef.current;
     const saved = savedRef.current;
     if (saved.id !== current.activeId || saved.title !== current.title || saved.content !== current.content) return;
     const meta = listNotes().find((note) => note.id === current.activeId);
     const refresh = ++refreshRef.current;
     if (!meta) {
+      // A deletion in this tab is followed up by whoever asked for it.
+      if (ownTab) return;
       if (!current.notes.some((note) => note.id === current.activeId)) return;
       const id = newId();
       window.clearTimeout(saveTimerRef.current);
@@ -98,7 +107,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
           savedNow.id !== latest.activeId || savedNow.title !== latest.title || savedNow.content !== latest.content ||
           !stored || stored.cid !== meta.cid || stored.updatedAt !== meta.updatedAt) return;
       const storedTitle = meta.title ?? "";
-      const auto = storedTitle === "" || storedTitle === "Untitled" || storedTitle === titleFromContent(markdown);
+      const auto = isAutoTitle(meta.id, storedTitle, markdown);
       const nextTitle = auto ? "" : storedTitle;
       if (nextTitle === latest.title && markdown === latest.content) return;
       window.clearTimeout(saveTimerRef.current);
@@ -227,7 +236,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
       // legacy "Untitled"), reopen it in "auto" mode so it keeps tracking
       // the first content line instead of freezing at an old value.
       const stored = meta.title;
-      const auto = stored === "" || stored === "Untitled" || stored === titleFromContent(markdown);
+      const auto = isAutoTitle(id, stored, markdown);
       switchTo(id, auto ? "" : stored, markdown);
       setStatus("");
       return true;
@@ -287,9 +296,13 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
     setActiveBlockIndex,
     status,
     retrySave,
+    /** Saves whatever is pending; resolves false when that failed. */
+    flush: () => flushSave(currentRef.current.activeId),
     hasSaved,
     titleInputRef,
     selectNote,
+    /** Like selectNote, reporting whether the note is now open. */
+    openNote: selectNoteWithResult,
     startNewNote,
     openOrCreateNote,
   };

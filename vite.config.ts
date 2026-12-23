@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import preact from '@preact/preset-vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { pdfjsAssets } from './scripts/pdfjs-assets.ts'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -43,6 +44,7 @@ export default defineConfig(({ mode }) => {
   base,
   plugins: [
     preact(),
+    pdfjsAssets(),
     VitePWA({
       // Explicit "update available" prompt (see src/components/
       // PwaUpdatePrompt.tsx) rather than autoUpdate's silent reload, which
@@ -76,6 +78,7 @@ export default defineConfig(({ mode }) => {
         ],
       },
       workbox: {
+        globIgnores: ['pdfjs/**', '**/pdf.worker*'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
         // The mist engine (@tik-choco/mistlib) ships a ~1.4MB wasm binary
         // and the app's largest JS bundle already sits just past Workbox's

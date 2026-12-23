@@ -1,0 +1,268 @@
+/* Note panes: tabs, drop areas, title icon and edit dates. */
+.pane-frame,
+.pane-body,
+.note-pane,
+.note-pane-doc {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.note-pane-doc[hidden] {
+  display: none;
+}
+
+.pane-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-right: 62px;
+  padding: 0 6px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pane-tab {
+  position: relative;
+  display: flex;
+  flex: 0 1 180px;
+  align-items: center;
+  min-width: 56px;
+  border-radius: 6px;
+  color: var(--text);
+}
+
+.pane-tab:hover {
+  background: var(--surface-hover);
+}
+
+.pane-tab--active {
+  background: var(--accent-bg);
+  color: var(--text-h);
+}
+
+.pane-tab--before::before,
+.pane-tab--after::after {
+  position: absolute;
+  inset-block: 3px;
+  width: 2px;
+  background: var(--accent);
+  content: "";
+}
+
+.pane-tab--before::before { left: -2px; }
+.pane-tab--after::after { right: -2px; }
+
+.pane-tab button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.pane-tab-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 4px 2px 4px 8px;
+  text-align: left;
+}
+
+.pane-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pane-tab .pane-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 3px;
+  padding: 0;
+  border-radius: 4px;
+  opacity: 0;
+}
+
+.pane-tab:hover .pane-tab-close,
+.pane-tab--active .pane-tab-close {
+  opacity: 1;
+}
+
+.pane-tab-close:hover {
+  background: var(--surface-3);
+}
+
+.pane-drop {
+  position: absolute;
+  z-index: 6;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-bg-strong);
+  pointer-events: none;
+}
+
+.pane-drop--left { right: 50%; }
+.pane-drop--right { left: 50%; }
+.pane-drop--top { bottom: 50%; }
+.pane-drop--bottom { top: 50%; }
+
+.pane-drop span {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+}
+
+.win.win--selected {
+  border-color: var(--accent);
+}
+
+/* ---------- title icon ---------- */
+
+.page-title-row {
+  display: flex;
+  align-items: flex-start;
+}
+
+.page-title-row .page-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.page-title-row .icon-picker-btn--empty {
+  opacity: 0;
+}
+
+.page-title-row:is(:hover, :focus-within) .icon-picker-btn--empty,
+.page-title-row .icon-picker-btn--empty[aria-expanded="true"] {
+  opacity: 1;
+}
+
+/* ---------- edit dates ---------- */
+
+.block-row {
+  position: relative;
+}
+
+.block-date {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: -58px;
+  width: 44px;
+  border-right: 3px solid var(--border-strong);
+  color: var(--text-subtle);
+  font-size: 12px;
+  line-height: 24px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.block-date--older { border-color: #b7791f; }
+.block-date--recent { border-color: #3b82c4; }
+.block-date--today { border-color: var(--accent); }
+
+.graph-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.graph-pane-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 0 8px 2px;
+}
+
+.graph-pane-tabs button {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.graph-pane-tabs button[aria-pressed="true"] {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.graph-pane > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (pointer: coarse) {
+  .page-title-row .icon-picker-btn--empty,
+  .pane-tab .pane-tab-close {
+    opacity: 1;
+  }
+}
+
+.note-head-peers {
+  margin-left: 2px;
+  font-size: 12px;
+}
+
+/* The unset icon sits in the margin, so titles line up with the text. */
+.win .page-title-row {
+  position: relative;
+}
+
+.win .page-title-row > .icon-picker:has(> .icon-picker-btn--empty) {
+  position: absolute;
+  top: 3px;
+  left: -34px;
+}
+
+.win .icon-picker:not(:has(> .icon-picker-btn--empty)) {
+  margin: 3px 14px 0 0;
+}
+
+/* ---------- little room ---------- */
+
+.win .pane-frame--tight .note-head {
+  position: relative;
+  max-width: none;
+}
+
+.win .pane-frame--tight .block-editor {
+  padding: 4px 14px 48px 30px;
+}
+
+.win .pane-frame--tight .backlinks-panel {
+  padding: 0 14px 0 30px;
+}
+
+.win .pane-frame--tight .page-title-row > .icon-picker:has(> .icon-picker-btn--empty) {
+  left: -31px;
+}
+
+.win .pane-frame--tight .block-date {
+  left: -26px;
+  width: 20px;
+  color: transparent;
+}
+
+/* The single-column view has no margin to put an unset icon in. */
+.layout .icon-picker-btn--empty {
+  display: none;
+}

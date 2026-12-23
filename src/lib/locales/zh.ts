@@ -1,10 +1,10 @@
 // Simplified Chinese (中文) UI translations. These override the English/
 // Japanese base dictionary in ../i18n; any key omitted here falls back to
-// English at runtime. Keep entries in sync with TranslationKey — the i18n
+// English at runtime. Keep entries in sync with BaseTranslationKey — the i18n
 // coverage test asserts every key is present.
-import type { Entry, TranslationKey } from "../i18n";
+import type { Entry, BaseTranslationKey } from "../i18n";
 
-export const zh: Record<TranslationKey, Entry> = {
+export const zh: Record<BaseTranslationKey, Entry> = {
   "wiki.quickSwitcher": "打开笔记",
   "wiki.suggestions": "笔记建议",
   "wiki.titlePlaceholder": "按笔记标题搜索",

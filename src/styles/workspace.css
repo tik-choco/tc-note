@@ -241,7 +241,8 @@
 
 .win .block-editor {
   max-width: 800px;
-  padding: var(--space-3) 64px 96px;
+  /* The top clears the share and date buttons in the corner. */
+  padding: 44px 64px 96px;
 }
 
 .win .page-title {

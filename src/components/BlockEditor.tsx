@@ -1,5 +1,5 @@
 import type { Ref } from "preact";
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
 import type { PastePayload } from "../lib/blocks";
 import type { BibtexEntry } from "../lib/bibtex";
@@ -26,6 +26,10 @@ const IMAGE_PASTE_PROCESSING_DELAY_MS = 400;
 export function BlockEditor(props: {
   wikiTitles?: readonly string[];
   onOpenWikiLink?: (title: string) => void;
+  /** Icon control shown to the left of the title. */
+  titleIcon?: ComponentChildren;
+  /** When each block was last edited, parallel to `blocks`. */
+  blockMarks?: readonly { tone: string; label: string }[] | null;
   titleInputRef: Ref<HTMLInputElement>;
   title: string;
   isFirstNote: boolean;
@@ -289,12 +293,15 @@ export function BlockEditor(props: {
 
   return (
     <div class="block-editor" onDragOver={handleEditorDragOver} onDrop={handleEditorDrop} onClickCapture={handleEditorClickCapture}>
-      <PageTitle
-        titleInputRef={titleInputRef}
-        title={title}
-        onTitleChange={onTitleChange}
-        onEnter={props.onEnterBody}
-      />
+      <div class="page-title-row">
+        {props.titleIcon}
+        <PageTitle
+          titleInputRef={titleInputRef}
+          title={title}
+          onTitleChange={onTitleChange}
+          onEnter={props.onEnterBody}
+        />
+      </div>
       {blocks.map((block, i) => (
         <div
           key={blockIds[i] ?? i}
@@ -309,6 +316,9 @@ export function BlockEditor(props: {
           onDragLeave={(e) => handleRowDragLeave(e, i)}
           onDrop={(e) => handleRowDrop(e, i)}
         >
+          {props.blockMarks?.[i] && (
+            <span class={`block-date block-date--${props.blockMarks[i].tone}`}>{props.blockMarks[i].label}</span>
+          )}
           <button
             type="button"
             class="block-drag-handle"

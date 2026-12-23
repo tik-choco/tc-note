@@ -1,11 +1,14 @@
 import type { useWindowLayout } from "../hooks/useWindowLayout";
 import { useAppSettings, useT } from "../hooks/useAppSettings";
-import { WINDOW_IDS, type WindowId } from "../lib/windowLayout";
+import { MENU_WINDOW_IDS, type WindowId } from "../lib/windowLayout";
 import { Icon, type IconName } from "./Icon";
 import "../styles/workspace.css";
 
-const WINDOW_ICONS: Record<WindowId, IconName> = {
+const WINDOW_ICONS: Record<typeof MENU_WINDOW_IDS[number], IconName> = {
   files: "folder",
+  calendar: "calendar",
+  similar: "similar",
+  graph: "graph",
   note: "note",
   ai: "sparkle",
   history: "history",
@@ -19,7 +22,7 @@ export function WorkspaceMenu(props: {
   labels: Record<WindowId, string>;
   /** The browser may delete local notes on its own. */
   unprotected: boolean;
-  onProtect: () => void;
+  onProtect: (anchor: DOMRect) => void;
   onOpenSettings: () => void;
 }) {
   const { layout, labels, unprotected, onProtect, onOpenSettings } = props;
@@ -31,7 +34,7 @@ export function WorkspaceMenu(props: {
   return (
     <>
       <div class="workspace-toggles" role="group">
-        {WINDOW_IDS.map((id) => (
+        {MENU_WINDOW_IDS.map((id) => (
           <button
             key={id}
             type="button"
@@ -53,7 +56,7 @@ export function WorkspaceMenu(props: {
         <button
           type="button"
           class="workspace-btn workspace-btn--warn"
-          onClick={onProtect}
+          onClick={(event) => onProtect(event.currentTarget.getBoundingClientRect())}
           aria-label={t("storageProtection.unprotected")}
           title={t("storageProtection.unprotected")}
         >

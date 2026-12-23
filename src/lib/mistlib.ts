@@ -435,6 +435,24 @@ export function renameFolder(id: string, name: string): Folder[] {
   return folders;
 }
 
+/** Moves a folder under another one (null = top level). A move into itself or
+ * its own descendant is ignored. See folderTree.ts for the sharing rules. */
+export function setFolderParent(id: string, parentId: string | null): Folder[] {
+  const folders = readFolders();
+  const folder = folders.find((f) => f.id === id);
+  if (!folder || folder.parentId === parentId) return folders;
+  const visited = new Set<string>();
+  for (let next = parentId; next !== null && !visited.has(next);) {
+    if (next === id) return folders;
+    visited.add(next);
+    const parent = folders.find((f) => f.id === next);
+    if (!parent) return folders;
+    next = parent.parentId;
+  }
+  folder.parentId = parentId;
+  return saveFolders(folders);
+}
+
 // Passing null revokes the invite by rotating the folder to a fresh scope.
 export function setFolderRoom(id: string, roomId: string | null): Folder[] {
   const folders = roomId === null ? migrateFolderRooms() : readFolders();

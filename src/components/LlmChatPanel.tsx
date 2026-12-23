@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useAppSettings, useT } from "../hooks/useAppSettings";
+import { AiQuickActions } from "./AiQuickActions";
 import { Icon } from "./Icon";
-import { formatMistaiError, MESSAGES_EN, MESSAGES_JA, type ChatMessage } from "@tik-choco/mistai";
+import { formatMistaiCode, MESSAGES_EN, MESSAGES_JA, MistaiError, type ChatMessage } from "@tik-choco/mistai";
 import { ConsumerStatusIndicator, Switch } from "@tik-choco/mistai/preact";
 import "@tik-choco/mistai/ui.css";
 import type { UseLlmNetResult } from "../hooks/useLlmNet";
 import { enqueueAiTask, cancelAiTask } from "../lib/aiTaskQueue";
 import { useAiTaskQueue } from "../hooks/useAiTaskQueue";
+import { isImeComposing } from "../lib/util";
 import {
+  getChatSession,
   useChatSession,
   appendUserMessage,
   updateStreamingAssistant,
@@ -15,6 +18,7 @@ import {
   finalizeChatFailure,
   finalizeChatCancel,
 } from "../lib/chatSessions";
+import "../styles/llm-chat.css";
 
 const TITLE_MAX_LEN = 40;
 
@@ -95,22 +99,24 @@ export function LlmChatPanel(props: {
     if (onClose) inputRef.current?.focus();
   }, []);
 
-  function handleSend() {
-    const text = input.trim();
-    if (!text || busy || transportBlocked) return;
+  function send(prompt: string): boolean {
+    const text = prompt.trim();
+    if (!text || transportBlocked || getChatSession(noteKey).busy) return false;
 
     const history = appendUserMessage(noteKey, text);
-    setInput("");
 
     // Build the wire payload: optional note-context system message, then the
     // running conversation (excluding the empty assistant placeholder).
     const outgoing: ChatMessage[] = [];
     if (includeContext && noteText.trim()) {
-      const title = noteTitle.trim();
-      const contextBody = title ? `# ${title}\n\n${noteText}` : noteText;
-      outgoing.push({ role: "system", content: `${t("llmChat.contextPrefix")}\n\n${contextBody}` });
+      const material = JSON.stringify({ title: noteTitle.trim(), text: noteText });
+      outgoing.push({ role: "system", content: `${t("share.aiContext")}\n\n${material}` });
     }
-    for (const m of history) outgoing.push({ role: m.role, content: m.content });
+    for (const [index, message] of history.entries()) {
+      if (!message.error && !history[index + 1]?.error) {
+        outgoing.push({ role: message.role, content: message.content });
+      }
+    }
 
     // Enqueued (not awaited) so the reply keeps streaming into the store —
     // and thus completes — even if this panel unmounts before it's done. The
@@ -125,11 +131,14 @@ export function LlmChatPanel(props: {
           const full = await net.send(
             outgoing,
             (_delta, fullSoFar) => {
+              if (typeof fullSoFar !== "string") return;
               updateStreamingAssistant(noteKey, fullSoFar);
               setProgress({ chars: fullSoFar.length });
             },
             signal,
           );
+          if (typeof full !== "string" || !full.trim()) throw new Error(t("share.aiFailed"));
+          updateStreamingAssistant(noteKey, full);
           finalizeChatSuccess(noteKey);
           return full;
         } catch (err) {
@@ -137,9 +146,7 @@ export function LlmChatPanel(props: {
             finalizeChatCancel(noteKey, t("llmChat.queue.cancelled"));
             throw err;
           }
-          // MistaiError codes map through the shared catalog (current
-          // language); other errors fall back to their raw message.
-          const message = formatMistaiError(err, mistaiMessages, String(err));
+          const message = (err instanceof MistaiError && formatMistaiCode(err.code, mistaiMessages)) || t("share.aiFailed");
           finalizeChatFailure(noteKey, message);
           throw new Error(message);
         }
@@ -147,6 +154,11 @@ export function LlmChatPanel(props: {
     });
 
     inputRef.current?.focus();
+    return true;
+  }
+
+  function handleSend() {
+    if (send(input)) setInput("");
   }
 
   function handleStop() {
@@ -156,11 +168,13 @@ export function LlmChatPanel(props: {
   function handleKeyDown(e: KeyboardEvent) {
     // Enter sends; Shift+Enter inserts a newline. Ignore while an IME is
     // composing so committing a candidate doesn't fire a send.
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !isImeComposing(e)) {
       e.preventDefault();
       handleSend();
     }
   }
+
+  const failedPrompt = error && messages.at(-2)?.role === "user" ? messages.at(-2)?.content : null;
 
   return (
     <aside class="llm-chat-panel" role="complementary" aria-label={t("llmChat.title")}>
@@ -184,7 +198,6 @@ export function LlmChatPanel(props: {
       </div>
 
       <div class="llm-chat-messages" ref={scrollRef}>
-        {messages.length === 0 && onClose && <div class="llm-chat-empty">{t("llmChat.empty")}</div>}
         {messages.map((m, i) => (
           <div key={i} class={`llm-chat-msg llm-chat-msg--${m.role} ${m.error ? "llm-chat-msg--error" : ""}`}>
             {m.content || (busy && i === messages.length - 1 ? t("llmChat.thinking") : "")}
@@ -192,15 +205,19 @@ export function LlmChatPanel(props: {
         ))}
       </div>
 
-      {/* A blocked input already shows the hint as its placeholder. */}
-      {hint && (onClose || !transportBlocked) && <div class="llm-chat-hint">{hint}</div>}
-      {error && !messages.some((m) => m.error) && <div class="llm-chat-error">{error}</div>}
+      {hint && <div class="llm-chat-hint">{hint}</div>}
+      {error && <div class="llm-chat-error" role="status">
+        {!messages.some((m) => m.error) && error}
+        {failedPrompt && <button type="button" class="llm-chat-retry" disabled={busy || transportBlocked}
+          onClick={() => send(failedPrompt)}>{t("editorToolbar.retrySave")}</button>}
+      </div>}
 
       <div class="llm-chat-composer">
         <div class="llm-chat-context-toggle">
           <Switch checked={includeContext} label={t("llmChat.includeContext")} onChange={setIncludeContext} />
           <span>{t("llmChat.includeContext")}</span>
         </div>
+        <AiQuickActions onRun={send} disabled={busy || transportBlocked || !includeContext || !noteText.trim()} />
         <div class="llm-chat-input-row">
           <textarea
             ref={inputRef}
@@ -208,7 +225,8 @@ export function LlmChatPanel(props: {
             rows={2}
             value={input}
             disabled={transportBlocked}
-            placeholder={transportBlocked ? (hint ?? "") : t("llmChat.placeholder")}
+            placeholder={t("share.aiQuestion")}
+            aria-label={t("share.aiQuestion")}
             onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
             onKeyDown={handleKeyDown}
           />

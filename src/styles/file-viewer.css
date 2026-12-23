@@ -1,0 +1,270 @@
+.file-viewer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  color: var(--text-h);
+  font-size: 12px;
+}
+
+.file-viewer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  flex: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  color: var(--text-subtle);
+}
+
+.file-viewer-controls,
+.file-viewer-selection-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.file-viewer-tools {
+  margin-inline-start: auto;
+}
+
+.file-viewer button,
+.file-viewer-selection button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 25px;
+  min-height: 25px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-1);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.file-viewer button:hover:enabled,
+.file-viewer-selection button:hover:enabled {
+  background: var(--surface-hover);
+}
+
+.file-viewer button[aria-pressed="true"],
+.file-viewer-selection button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.file-viewer button:disabled,
+.file-viewer-selection button:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.file-viewer :is(button, input, [tabindex]):focus-visible,
+.file-viewer-selection button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.file-viewer-page-input {
+  width: 4ch;
+  padding: 1px 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  appearance: textfield;
+  text-align: center;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.file-viewer-page-input:hover,
+.file-viewer-page-input:focus {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.file-viewer-page-input::-webkit-inner-spin-button,
+.file-viewer-page-input::-webkit-outer-spin-button {
+  appearance: none;
+}
+
+.file-viewer-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.file-viewer-pdf-scroll {
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  scrollbar-gutter: stable both-edges;
+}
+
+.file-viewer-paper {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: relative;
+  flex: none;
+  margin-inline: auto;
+  color-scheme: only light;
+  background: Canvas;
+  box-shadow: var(--shadow-sm);
+}
+
+.file-viewer-paper canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* pdf.js positions these spans and supplies the glyph scaling. */
+.file-viewer-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  text-align: initial;
+  line-height: 1;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  user-select: text;
+  cursor: text;
+}
+
+.file-viewer-text-layer[data-main-rotation="90"] {
+  left: 100%;
+  rotate: 90deg;
+}
+
+.file-viewer-text-layer[data-main-rotation="180"] {
+  top: 100%;
+  left: 100%;
+  rotate: 180deg;
+}
+
+.file-viewer-text-layer[data-main-rotation="270"] {
+  top: 100%;
+  rotate: 270deg;
+}
+
+.file-viewer-text-layer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  transform-origin: 0 0;
+}
+
+.file-viewer-text-layer .markedContent {
+  top: 0;
+  height: 0;
+}
+
+.file-viewer-text-layer ::selection {
+  background: var(--accent-bg-strong);
+}
+
+.file-viewer-quote-mark,
+.file-viewer-speech-mark {
+  position: absolute;
+  pointer-events: none;
+  border-radius: var(--radius-sm);
+  background: var(--accent-bg-strong);
+}
+
+.file-viewer-speech-mark {
+  background: var(--warn-bg);
+  opacity: .6;
+}
+
+.file-viewer-status,
+.file-viewer-progress {
+  padding: var(--space-2) var(--space-4);
+  color: var(--text-subtle);
+}
+
+.file-viewer-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-0);
+}
+
+.file-viewer :is(.file-viewer-status, .file-viewer-progress) button,
+.file-viewer-selection .file-viewer-selection-actions button {
+  border-color: var(--border);
+}
+
+.file-viewer-image-scroll {
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.file-viewer-image-scroll img {
+  display: block;
+  height: auto;
+  max-width: none;
+  margin-inline: auto;
+}
+
+.file-viewer-image-scroll .file-viewer-image-fit {
+  max-width: 100%;
+}
+
+.file-viewer-table {
+  width: max-content;
+  min-width: 100%;
+  border-spacing: 0;
+  color: var(--text-h);
+}
+
+.file-viewer-table :is(th, td) {
+  min-width: 5ch;
+  max-width: 55ch;
+  padding: var(--space-2) var(--space-3);
+  border-inline-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.file-viewer-table thead {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
+}
+
+.file-viewer-selection {
+  position: fixed;
+  z-index: var(--z-modal);
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
+  overflow: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-h);
+  box-shadow: var(--shadow-popover);
+  font-size: 12px;
+}
+
+.file-viewer-selection-actions {
+  flex-wrap: wrap;
+}
+
+.file-viewer-answer {
+  padding: var(--space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

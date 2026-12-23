@@ -1,0 +1,140 @@
+.note-graph {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px 6px;
+  color: var(--text-h);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.note-graph-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.note-graph-controls button {
+  display: grid;
+  place-items: center;
+  min-height: 24px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-subtle);
+  font: inherit;
+  cursor: pointer;
+}
+
+.note-graph-controls button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.note-graph-controls button:enabled:hover {
+  background: var(--surface-hover);
+}
+
+.note-graph-controls button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.note-graph-controls button:focus-visible {
+  outline-offset: -2px;
+}
+
+.note-graph-spacer {
+  flex: 1;
+}
+
+.note-graph-zoom {
+  min-width: 24px;
+}
+
+.note-graph-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.note-graph-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.note-graph-canvas:active {
+  cursor: grabbing;
+}
+
+.note-graph-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-subtle);
+  pointer-events: none;
+}
+
+.note-graph-link {
+  stroke: var(--border-strong);
+}
+
+.note-graph-link[data-active="true"] {
+  stroke: var(--accent);
+}
+
+.note-graph-node {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.note-graph-node circle {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.note-graph-node[data-active="true"] {
+  color: var(--on-accent);
+}
+
+.note-graph-node[data-active="true"] circle {
+  fill: var(--accent);
+}
+
+.note-graph-node:is(:hover, :focus-visible) circle {
+  stroke-width: 3;
+}
+
+.note-graph-label,
+.note-graph-icon {
+  fill: var(--text-h);
+  text-anchor: middle;
+}
+
+.note-graph-label {
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  font-size: 12px;
+}
+
+.note-graph-node[data-active="true"] .note-graph-label {
+  font-weight: 700;
+}
+
+.note-graph-icon {
+  dominant-baseline: central;
+  font-size: 12px;
+}

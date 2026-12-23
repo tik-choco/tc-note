@@ -1,0 +1,70 @@
+.similar-notes {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 6px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.similar-notes-empty {
+  margin: 5px 4px;
+  color: var(--text-subtle);
+}
+
+.similar-notes-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.similar-notes-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-h);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+
+.similar-notes-row:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+  outline-offset: -2px;
+}
+
+.similar-notes-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.similar-notes-icon {
+  display: grid;
+  place-items: center;
+}
+
+.similar-notes-icon,
+.similar-notes-date {
+  color: var(--text-subtle);
+}
+
+.similar-notes-date {
+  min-width: 4.5ch;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.similar-notes-score {
+  text-align: end;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}

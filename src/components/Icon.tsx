@@ -9,6 +9,10 @@ import type { JSX } from "preact";
 // either "×" (dismiss) or "🗑" (remove) depending on which file you were in;
 // now there's exactly one "delete" name.
 export type IconName =
+  | "calendar"
+  | "similar"
+  | "graph"
+  | "clock"
   | "menu"
   | "search"
   | "add"
@@ -53,6 +57,10 @@ export type IconName =
 const STAR_POINTS = "12,2.5 14.6,9.1 21.8,9.5 16.1,14.1 18,21.1 12,17 6,21.1 7.9,14.1 2.2,9.5 9.4,9.1";
 
 const PATHS: Record<IconName, JSX.Element> = {
+  calendar: <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />,
+  similar: <path d="M4 4h11v11H4zM9 9h11v11H9z" />,
+  graph: <path d="M8 7l8 3M8 8l3 8M16 12l-4 5M6 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M18 8.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4M12 16.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4" />,
+  clock: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2" />,
   menu: (
     <>
       <line x1="4" y1="7" x2="20" y2="7" />

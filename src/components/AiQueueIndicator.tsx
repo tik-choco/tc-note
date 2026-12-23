@@ -12,12 +12,14 @@ const MAX_VISIBLE_TASKS = 4;
 
 const PENDING_STATUSES: readonly AiTaskStatus[] = ["queued", "running", "cancelling"];
 
-// task.kind is a free-form string (see aiTaskQueue.ts); only the two kinds
+// task.kind is a free-form string (see aiTaskQueue.ts); the kinds
 // tc-note currently enqueues get a translated label, everything else falls
 // back to the raw kind so a future kind doesn't render blank.
 const KIND_LABEL_KEY: Record<string, TranslationKey | undefined> = {
   review: "aiQueue.kind.review",
   chat: "aiQueue.kind.chat",
+  study: "panes.understanding",
+  "pdf-markdown": "panes.markdown",
 };
 
 const STATUS_LABEL_KEY: Record<AiTaskStatus, TranslationKey> = {

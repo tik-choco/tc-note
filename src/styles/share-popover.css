@@ -1,0 +1,204 @@
+.share-popover {
+  --mv-fg: var(--text-h);
+  --mv-muted: var(--text);
+  --mv-border: var(--border-strong);
+  --mv-accent: var(--accent);
+  --mv-bg: var(--surface);
+  --mv-error: var(--danger);
+
+  position: fixed;
+  z-index: calc(var(--z-modal) - 1);
+  box-sizing: border-box;
+  width: min(292px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text-h);
+  box-shadow: var(--shadow-popover);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.share-popover:focus {
+  outline: none;
+}
+
+.share-popover-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.share-popover-heading strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-popover-heading .collab-leave {
+  align-self: center;
+  font-size: 12px;
+  padding: var(--space-1);
+}
+
+.share-popover .collab-hint {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+
+.share-popover-link,
+.share-popover-setting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.share-popover-link {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-0);
+}
+
+.share-popover-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  font: inherit;
+  padding: var(--space-1) var(--space-2);
+}
+
+.share-popover-link .share-popover-input {
+  border-color: transparent;
+}
+
+.share-popover-link .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.share-popover-button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  font: inherit;
+  cursor: pointer;
+}
+
+.share-popover-button:hover {
+  background: var(--surface-hover);
+}
+
+.share-popover-start {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.share-popover-start:hover {
+  background: var(--accent-bg-strong);
+}
+
+.share-popover-details {
+  min-width: 0;
+}
+
+.share-popover-details > summary {
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.share-popover-details > summary:hover {
+  background: var(--surface-hover);
+}
+
+.share-popover-details[open] > :not(summary) {
+  margin-top: var(--space-2);
+}
+
+.share-popover .mv-panel {
+  color-scheme: inherit;
+}
+
+.share-popover .mv-panel :is(.mv-muted, .mv-error) {
+  font-size: 12px;
+}
+
+.share-popover-setting {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.share-popover-setting .share-popover-input {
+  flex: 1 1 112px;
+}
+
+.share-popover-color {
+  width: 32px;
+  height: 26px;
+  padding: var(--space-0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.share-popover-peers {
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+.share-popover-peers li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+.share-popover-peer-dot {
+  flex: 0 0 8px;
+  height: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.share-popover-error {
+  color: var(--danger);
+}
+
+.share-popover-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-popover :is(.icon-btn, .collab-leave) {
+    transition: none;
+  }
+}

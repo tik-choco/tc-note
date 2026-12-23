@@ -20,7 +20,11 @@ import {
   type LayoutNode,
 } from "../windowLayout";
 
-const { tree } = DEFAULT_LAYOUT;
+// The arrangement most of these edits are described against.
+const tree: LayoutNode = {
+  dir: "row", ratio: 0.18, a: { id: "files" },
+  b: { dir: "row", ratio: 0.695, a: { id: "note" }, b: { dir: "col", ratio: 0.62, a: { id: "review" }, b: { id: "ai" } } },
+};
 const files = { id: "files" } as const;
 const note = { id: "note" } as const;
 const ai = { id: "ai" } as const;

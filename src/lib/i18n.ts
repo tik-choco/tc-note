@@ -11,11 +11,12 @@ import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 import { ko } from "./locales/ko";
 import { pt } from "./locales/pt";
+import { moduleStrings, withModules } from "./locales/modules";
 
 export type Params = Record<string, string | number>;
 export type Entry = string | ((params: Params) => string);
 
-const dict = {
+const baseDict = {
   "wiki.quickSwitcher": { ja: "ノートを開く", en: "Open note" },
   "wiki.suggestions": { ja: "ノートの候補", en: "Note suggestions" },
   "wiki.titlePlaceholder": { ja: "ノート名で検索", en: "Search by note title" },
@@ -783,25 +784,30 @@ const dict = {
   // --- end window ---
 } satisfies Record<string, { ja: Entry; en: Entry }>;
 
+const dict = { ...baseDict, ...moduleStrings };
+
+/** Keys translated in ./locales/<language>.ts. The rest live in ./locales/modules. */
+export type BaseTranslationKey = keyof typeof baseDict;
 export type TranslationKey = keyof typeof dict;
 
 /** Every translation key. Used by the i18n coverage test (asserts each added
  * language translates all of them) and any locale tooling. */
 export const translationKeys = Object.keys(dict) as TranslationKey[];
 
-// Languages beyond the en/ja base layer on top as partial maps: any key a
-// locale hasn't translated falls back to English, so a gap degrades to a
-// readable string instead of a blank. The base (en/ja) is always complete —
-// the `satisfies` above enforces it — so English is a guaranteed fallback.
+// The base (en/ja) is always complete — the `satisfies` above enforces it — so
+// English is a guaranteed fallback.
+export const dictionaries = {
+  "zh-CN": withModules(zh, "zh"),
+  "zh-TW": withModules(zhHant, "zhHant"),
+  es: withModules(es, "es"),
+  fr: withModules(fr, "fr"),
+  de: withModules(de, "de"),
+  ko: withModules(ko, "ko"),
+  pt: withModules(pt, "pt"),
+};
 const overrides: Partial<Record<Language, Partial<Record<TranslationKey, Entry>>>> = {
-  zh,
-  "zh-CN": zh,
-  "zh-TW": zhHant,
-  es,
-  fr,
-  de,
-  ko,
-  pt,
+  zh: dictionaries["zh-CN"],
+  ...dictionaries,
 };
 
 export function translate(lang: Language, key: TranslationKey, params?: Params): string {

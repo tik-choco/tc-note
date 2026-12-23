@@ -7,12 +7,14 @@ import {
   MIN_SPLIT_RATIO,
   WINDOW_IDS,
   computeLayout,
+  isNotePane,
   dropTarget,
   neighborWindow,
   snapRatio,
   type BarPosition,
   type Box,
   type DropTarget,
+  type NotePaneId,
   type Sash,
   type WindowDirection,
   type WindowId,
@@ -26,6 +28,11 @@ export interface WindowShellProps {
   t: ReturnType<typeof useT>;
   menu: (vertical: boolean) => ComponentChildren;
   render: (id: WindowId) => ComponentChildren;
+  /** The note pane the other windows follow, when there is more than one. */
+  selected: NotePaneId | null;
+  onClose: (id: WindowId) => void;
+  /** One note pane was dropped onto the middle of another. */
+  onMerge: (from: NotePaneId, into: NotePaneId) => void;
 }
 
 type Point = { x: number; y: number };
@@ -95,7 +102,7 @@ function nearestEdge({ x, y }: Point, rect: DOMRect): BarPosition {
   return nearest === left ? "left" : "right";
 }
 
-export function WindowShell({ layout, labels, t, menu, render }: WindowShellProps) {
+export function WindowShell({ layout, labels, t, menu, render, selected, onClose, onMerge }: WindowShellProps) {
   const { tree, bar, maximized, setRatio } = layout;
   const { panes, sashes } = useMemo(() => computeLayout(tree), [tree]);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -165,7 +172,8 @@ export function WindowShell({ layout, labels, t, menu, render }: WindowShellProp
         const area = areaRef.current.getBoundingClientRect();
         const target = dropTarget(tree, drag.id, (point.x - area.left) / area.width, (point.y - area.top) / area.height);
         if (commit) {
-          if (target) layout.move(drag.id, target);
+          if (target?.action === "swap" && isNotePane(drag.id) && isNotePane(target.at)) onMerge(drag.id, target.at);
+          else if (target) layout.move(drag.id, target);
         } else {
           setPreview({ kind: "window", id: drag.id, point, target });
         }
@@ -237,7 +245,7 @@ export function WindowShell({ layout, labels, t, menu, render }: WindowShellProp
           return (
             <section
               key={id}
-              class="win"
+              class={selected === id ? "win win--selected" : "win"}
               data-window={id}
               aria-label={name}
               hidden={maximized !== null && !isMaximized}
@@ -259,7 +267,7 @@ export function WindowShell({ layout, labels, t, menu, render }: WindowShellProp
                       {isMaximized ? <path d="M6 5V2.5h7.5V10H11M2.5 6H10v7.5H2.5z" /> : <rect x="2.5" y="2.5" width="11" height="11" rx="1" />}
                     </svg>
                   </button>
-                  <button type="button" title={closeLabel} aria-label={closeLabel} onClick={() => layout.close(id)}>
+                  <button type="button" title={closeLabel} aria-label={closeLabel} onClick={() => onClose(id)}>
                     <Icon name="close" size={16} />
                   </button>
                 </div>
@@ -291,7 +299,10 @@ export function WindowShell({ layout, labels, t, menu, render }: WindowShellProp
         ))}
         {hint && (
           <div class="win-drop-hint" style={paneStyle(hint.box)} aria-hidden="true">
-            <span>{t(hint.action === "swap" ? "window.dropSwap" : "window.dropHere")}</span>
+            <span>
+              {t(hint.action !== "swap" ? "window.dropHere"
+                : preview?.kind === "window" && isNotePane(preview.id) && isNotePane(hint.at) ? "panes.merge" : "window.dropSwap")}
+            </span>
           </div>
         )}
         {preview?.kind === "window" && (

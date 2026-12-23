@@ -1,10 +1,10 @@
 // French (Français) UI translations. These override the English/Japanese base
 // dictionary in ../i18n; any key omitted here falls back to English at
-// runtime. Keep entries in sync with TranslationKey — the i18n coverage test
+// runtime. Keep entries in sync with BaseTranslationKey — the i18n coverage test
 // asserts every key is present.
-import type { Entry, TranslationKey } from "../i18n";
+import type { Entry, BaseTranslationKey } from "../i18n";
 
-export const fr: Record<TranslationKey, Entry> = {
+export const fr: Record<BaseTranslationKey, Entry> = {
   "wiki.quickSwitcher": "Ouvrir une note",
   "wiki.suggestions": "Suggestions de notes",
   "wiki.titlePlaceholder": "Rechercher par titre",

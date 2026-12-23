@@ -39,9 +39,12 @@ const SHORTCUTS: [TranslationKey, string][] = [
 // Rendered as the "Display" tab inside SettingsModal — no dialog chrome of its
 // own; the surrounding modal owns the overlay, header, and focus management.
 export function AppSettingsPanel({
+  general = false,
   onClose,
   showToast,
 }: {
+  /** Language, shortcuts and the setup guide instead of data protection. */
+  general?: boolean;
   onClose: () => void;
   /** The App root's toast queue — .toast-stack sits at --z-toast, above the
    * modal's --z-modal, so backup feedback is visible over the open dialog. */
@@ -144,32 +147,36 @@ export function AppSettingsPanel({
     }
   }
 
+  if (general) {
+    return (
+      <>
+        <div class="app-settings-section">
+          <LanguagePicker id="app-settings-language" />
+        </div>
+        <div class="app-settings-section">
+          <span class="app-settings-label">{t("appSettings.shortcuts.title")}</span>
+          <div class="app-settings-options">
+            {SHORTCUTS.map(([labelKey, combo]) => (
+              <div class="app-settings-option" key={labelKey}>
+                <kbd>{formatShortcut(combo)}</kbd>
+                {t(labelKey)}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div class="app-settings-section">
+          <span class="app-settings-label">{t("settingsOnboarding.label")}</span>
+          <p class="llm-settings-hint">{t("settingsOnboarding.description")}</p>
+          <button type="button" onClick={handleReopenOnboarding}>
+            {t("settingsOnboarding.button")}
+          </button>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
-      <div class="app-settings-section">
-        <LanguagePicker id="app-settings-language" />
-      </div>
-
-      <div class="app-settings-section">
-        <span class="app-settings-label">{t("appSettings.shortcuts.title")}</span>
-        <div class="app-settings-options">
-          {SHORTCUTS.map(([labelKey, combo]) => (
-            <div class="app-settings-option" key={labelKey}>
-              <kbd>{formatShortcut(combo)}</kbd>
-              {t(labelKey)}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div class="app-settings-section">
-        <span class="app-settings-label">{t("settingsOnboarding.label")}</span>
-        <p class="llm-settings-hint">{t("settingsOnboarding.description")}</p>
-        <button type="button" onClick={handleReopenOnboarding}>
-          {t("settingsOnboarding.button")}
-        </button>
-      </div>
-
       {storageProtection.isProtected !== null && (
         <div class="app-settings-section">
           <span class="app-settings-label">{t("storageProtection.section")}</span>

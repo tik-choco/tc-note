@@ -1,10 +1,10 @@
 // Korean (한국어) UI translations. These override the English/Japanese base
 // dictionary in ../i18n; any key omitted here falls back to English at
-// runtime. Keep entries in sync with TranslationKey — the i18n coverage test
+// runtime. Keep entries in sync with BaseTranslationKey — the i18n coverage test
 // asserts every key is present.
-import type { Entry, TranslationKey } from "../i18n";
+import type { Entry, BaseTranslationKey } from "../i18n";
 
-export const ko: Record<TranslationKey, Entry> = {
+export const ko: Record<BaseTranslationKey, Entry> = {
   "wiki.quickSwitcher": "노트 열기",
   "wiki.suggestions": "노트 추천",
   "wiki.titlePlaceholder": "노트 제목으로 검색",
