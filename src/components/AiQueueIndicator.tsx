@@ -48,10 +48,15 @@ const STATUS_BADGE_TONE: Record<AiTaskStatus, "neutral" | "streaming" | "done" |
  * nothing when the queue is empty — tasks that finish and aren't retained
  * disappear from the queue on their own (see AI_TASK_RETENTION_MS), so this
  * naturally fades away rather than needing its own dismiss-all control. */
-export function AiQueueIndicator(props: { onOpenTask?: (task: AiTask) => void }) {
-  const { onOpenTask } = props;
+export function AiQueueIndicator(props: {
+  onOpenTask?: (task: AiTask) => void;
+  /** Leaves out tasks whose progress is already on screen. */
+  isShown?: (task: AiTask) => boolean;
+}) {
+  const { onOpenTask, isShown } = props;
   const t = useT();
-  const tasks = useAiTaskQueue();
+  const queue = useAiTaskQueue();
+  const tasks = isShown ? queue.filter((task) => !isShown(task)) : queue;
 
   if (tasks.length === 0) return null;
 

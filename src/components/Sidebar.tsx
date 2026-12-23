@@ -10,6 +10,7 @@ import { FolderShareButton } from "./FolderShareButton";
 import type { NoteSelection } from "../hooks/useNoteSelection";
 import { useT } from "../hooks/useAppSettings";
 import { useSidebarWidth, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX } from "../hooks/useSidebarWidth";
+import { formatShortcut } from "../lib/shortcuts";
 import { Icon } from "./Icon";
 
 const SIDEBAR_WIDTH_KEYBOARD_STEP = 16;
@@ -35,7 +36,19 @@ function readDraggedNoteIds(dataTransfer: DataTransfer | null): string[] {
   return single ? [single] : [];
 }
 
+// Browsers honour the autofocus attribute only once per page load.
+function focusOnMount(input: HTMLInputElement | null) {
+  input?.focus();
+}
+
+// Meeting notes can still be received and shared; only creating one from the
+// list is hidden for now.
+const SHOW_MEETING_TEMPLATE = false;
+
 export function Sidebar(props: {
+  /** Shown inside a workspace window, which owns the width and the frame. */
+  docked?: boolean;
+  onFullSearch?: () => void;
   open: boolean;
   query: string;
   onQueryChange: (q: string) => void;
@@ -49,7 +62,6 @@ export function Sidebar(props: {
   onSearchOpenChange: (open: boolean) => void;
   searchInputRef: Ref<HTMLInputElement>;
 
-  favorites: NoteMeta[];
   unfiledNotes: NoteMeta[];
   folders: Folder[];
   notesInFolder: (folderId: string) => NoteMeta[];
@@ -73,20 +85,16 @@ export function Sidebar(props: {
   activeId: string;
   onSelectNote: (id: string) => void;
   onDeleteNote: (id: string, name: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) => void;
-  onToggleFavorite: (id: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) => void;
   onMoveFolder: (id: string, folderId: string | null) => void;
 
   /** Shift/Ctrl+click multi-selection across every list below (see
    * hooks/useNoteSelection). Two or more selected rows raise the bulk bar. */
   selection: NoteSelection;
-  /** True when every selected note is already a favorite — flips the bulk
-   * star action to "remove from favorites". */
-  selectionAllFavorite: boolean;
   onBulkMoveFolder: (ids: string[], folderId: string | null) => void;
-  onBulkToggleFavorite: (ids: string[]) => void;
   onBulkDelete: (ids: string[]) => void;
 }) {
   const {
+    docked = false,
     open,
     query,
     onQueryChange,
@@ -99,7 +107,6 @@ export function Sidebar(props: {
     searchOpen,
     onSearchOpenChange,
     searchInputRef,
-    favorites,
     unfiledNotes,
     folders,
     notesInFolder,
@@ -118,12 +125,9 @@ export function Sidebar(props: {
     activeId,
     onSelectNote,
     onDeleteNote,
-    onToggleFavorite,
     onMoveFolder,
     selection,
-    selectionAllFavorite,
     onBulkMoveFolder,
-    onBulkToggleFavorite,
     onBulkDelete,
   } = props;
 
@@ -201,8 +205,8 @@ export function Sidebar(props: {
   return (
     <>
       <aside
-        class={`sidebar ${open ? "" : "sidebar--collapsed"} ${resizing ? "sidebar--resizing" : ""}`}
-        style={{ "--sidebar-width": `${sidebarWidth}px` }}
+        class={docked ? "sidebar sidebar--docked" : `sidebar ${open ? "" : "sidebar--collapsed"} ${resizing ? "sidebar--resizing" : ""}`}
+        style={docked ? undefined : { "--sidebar-width": `${sidebarWidth}px` }}
       >
       <div class="sidebar-header">
         {/* Compact tools row: a persistent search field (its ref is always
@@ -235,6 +239,17 @@ export function Sidebar(props: {
               }}
             />
           </div>
+          {props.onFullSearch && (
+            <button
+              type="button"
+              class="icon-btn sidebar-tool-btn"
+              onClick={props.onFullSearch}
+              title={`${t("shortcutsModal.globalSearch")} (${formatShortcut("Mod+Shift+F")})`}
+              aria-label={t("shortcutsModal.globalSearch")}
+            >
+              <Icon name="full-search" size={17} />
+            </button>
+          )}
           <button
             type="button"
             class="icon-btn sidebar-tool-btn"
@@ -264,32 +279,6 @@ export function Sidebar(props: {
       </div>
 
       <div class="sidebar-scroll">
-        {favorites.length > 0 && (
-          <div class="note-section">
-            {/* The star lives in the markup rather than inside the translated
-                string, so every locale gets the same glyph at the same size. */}
-            <h3>
-              <span class="note-section-icon" aria-hidden="true">
-                <Icon name="star" size={11} />
-              </span>
-              {t("sidebar.favorites")}
-            </h3>
-            <NoteList
-              listId="favorites"
-              notes={favorites}
-              folders={folders}
-              activeId={activeId}
-              manuallySharedNoteIds={manuallySharedNoteIds}
-              connectedNoteId={connectedNoteId}
-              selection={selection}
-              onSelect={onSelectNote}
-              onDelete={onDeleteNote}
-              onToggleFavorite={onToggleFavorite}
-              onMoveFolder={onMoveFolder}
-            />
-          </div>
-        )}
-
         <div class="note-section">
           <div class="note-section-header">
             <h3>{t("sidebar.notebooks")}</h3>
@@ -307,7 +296,7 @@ export function Sidebar(props: {
           {creatingFolder && (
             <form class="folder-create-form" onSubmit={onCreateFolder}>
               <input
-                autoFocus
+                ref={focusOnMount}
                 placeholder={t("sidebar.newFolderPlaceholder")}
                 value={newFolderName}
                 onInput={(e) => onNewFolderNameChange((e.target as HTMLInputElement).value)}
@@ -378,7 +367,6 @@ export function Sidebar(props: {
                     selection={selection}
                     onSelect={onSelectNote}
                     onDelete={onDeleteNote}
-                    onToggleFavorite={onToggleFavorite}
                     onMoveFolder={onMoveFolder}
                   />
                 )}
@@ -393,9 +381,11 @@ export function Sidebar(props: {
         >
           <div class="note-section-header">
             <h3>{t("sidebar.unfiledSection")}</h3>
-            <button type="button" class="folder-add-btn" onClick={onMeetingNote}>
-              {t("meetingTemplate.create")}
-            </button>
+            {SHOW_MEETING_TEMPLATE && (
+              <button type="button" class="folder-add-btn" onClick={onMeetingNote}>
+                {t("meetingTemplate.create")}
+              </button>
+            )}
             {/* Primary create action — new notes are unfiled by default, so a
                 quiet "+" here is semantically the right home. Always visible
                 (not hover-gated) so it stays discoverable and tappable. */}
@@ -420,7 +410,6 @@ export function Sidebar(props: {
               selection={selection}
               onSelect={onSelectNote}
               onDelete={onDeleteNote}
-              onToggleFavorite={onToggleFavorite}
               onMoveFolder={onMoveFolder}
             />
           )}
@@ -433,9 +422,7 @@ export function Sidebar(props: {
         <NoteBulkBar
           count={selection.count}
           folders={folders}
-          allFavorite={selectionAllFavorite}
           onMoveFolder={(folderId) => onBulkMoveFolder([...selection.selectedIds], folderId)}
-          onToggleFavorite={() => onBulkToggleFavorite([...selection.selectedIds])}
           onDelete={() => onBulkDelete([...selection.selectedIds])}
           onClear={selection.clear}
         />
@@ -446,7 +433,7 @@ export function Sidebar(props: {
           would clip a handle straddling its edge. Absolutely positioned in
           .layout instead, at the sidebar's current right edge. Hidden while
           collapsed (nothing to resize) and hidden on mobile via CSS. */}
-      {open && (
+      {open && !docked && (
         <div
           class={`sidebar-resize-handle ${resizing ? "sidebar-resize-handle--active" : ""}`}
           style={{ left: `${sidebarWidth}px` }}

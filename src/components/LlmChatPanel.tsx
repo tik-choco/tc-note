@@ -43,7 +43,8 @@ export function LlmChatPanel(props: {
   noteText: string;
   /** Identifies which note's chat session to show/append to. Defaults to a single shared session until callers wire a real per-note id. */
   noteId?: string;
-  onClose: () => void;
+  /** Omitted when a workspace window owns the panel: no title or close button. */
+  onClose?: () => void;
 }) {
   const { net, noteTitle, noteText, noteId, onClose } = props;
   const noteKey = noteId ?? "current-note";
@@ -88,8 +89,10 @@ export function LlmChatPanel(props: {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
+  // A drawer was opened to type in; a window that is simply part of the layout
+  // must not take focus from the note.
   useEffect(() => {
-    inputRef.current?.focus();
+    if (onClose) inputRef.current?.focus();
   }, []);
 
   function handleSend() {
@@ -162,7 +165,7 @@ export function LlmChatPanel(props: {
   return (
     <aside class="llm-chat-panel" role="complementary" aria-label={t("llmChat.title")}>
       <div class="llm-chat-header">
-        <span class="llm-chat-title">{t("llmChat.title")}</span>
+        {onClose && <span class="llm-chat-title">{t("llmChat.title")}</span>}
         <div class="llm-chat-header-meta">
           {net.connection === "network" ? (
             <ConsumerStatusIndicator status={net.consumerStatus} messages={mistaiMessages} />
@@ -174,14 +177,14 @@ export function LlmChatPanel(props: {
               {mistaiMessages.providerStatus.connected}
             </span>
           )}
-          <button type="button" class="icon-btn" onClick={onClose} aria-label={t("llmChat.close")} title={t("llmChat.close")}>
+          {onClose && <button type="button" class="icon-btn" onClick={onClose} aria-label={t("llmChat.close")} title={t("llmChat.close")}>
             <Icon name="close" size={18} />
-          </button>
+          </button>}
         </div>
       </div>
 
       <div class="llm-chat-messages" ref={scrollRef}>
-        {messages.length === 0 && <div class="llm-chat-empty">{t("llmChat.empty")}</div>}
+        {messages.length === 0 && onClose && <div class="llm-chat-empty">{t("llmChat.empty")}</div>}
         {messages.map((m, i) => (
           <div key={i} class={`llm-chat-msg llm-chat-msg--${m.role} ${m.error ? "llm-chat-msg--error" : ""}`}>
             {m.content || (busy && i === messages.length - 1 ? t("llmChat.thinking") : "")}
@@ -189,7 +192,8 @@ export function LlmChatPanel(props: {
         ))}
       </div>
 
-      {hint && <div class="llm-chat-hint">{hint}</div>}
+      {/* A blocked input already shows the hint as its placeholder. */}
+      {hint && (onClose || !transportBlocked) && <div class="llm-chat-hint">{hint}</div>}
       {error && !messages.some((m) => m.error) && <div class="llm-chat-error">{error}</div>}
 
       <div class="llm-chat-composer">

@@ -32,7 +32,7 @@ const dict = {
   "appSettings.shortcuts.title": { ja: "キーボードショートカット", en: "Keyboard shortcuts" },
   "appSettings.shortcuts.newNote": { ja: "新規ノート", en: "New note" },
   "appSettings.shortcuts.search": { ja: "検索", en: "Search" },
-  "appSettings.shortcuts.selectAllBlocks": { ja: "すべてのブロックを選択", en: "Select all blocks" },
+  "appSettings.shortcuts.selectAllBlocks": { ja: "ブロックを全選択", en: "Select all blocks" },
   "appSettings.shortcuts.copyBlocks": { ja: "選択ブロックをコピー", en: "Copy selected blocks" },
   "appSettings.shortcuts.cutBlocks": { ja: "選択ブロックを切り取り", en: "Cut selected blocks" },
   "appSettings.shortcuts.deleteBlocks": { ja: "選択ブロックを削除", en: "Delete selected blocks" },
@@ -249,8 +249,8 @@ const dict = {
   // Global full-text search (Ctrl+Shift+F) — a command-palette that searches
   // note titles AND bodies, distinct from the sidebar's title-only filter.
   "globalSearch.title": { ja: "全体検索", en: "Search notes" },
-  "globalSearch.placeholder": { ja: "すべてのノートを全文検索…", en: "Search all notes…" },
-  "globalSearch.ariaLabel": { ja: "すべてのノートを検索", en: "Search all notes" },
+  "globalSearch.placeholder": { ja: "ノートを全文検索…", en: "Search all notes…" },
+  "globalSearch.ariaLabel": { ja: "ノートを検索", en: "Search all notes" },
   "globalSearch.openAriaLabel": { ja: "ノートを開く", en: "Open note" },
   "globalSearch.loading": { ja: "ノートを読み込み中…", en: "Loading notes…" },
   "globalSearch.empty": { ja: "一致するノートがありません", en: "No matching notes" },
@@ -482,9 +482,9 @@ const dict = {
   "storageProtection.protect": { ja: "ローカルのノートを保護", en: "Protect local notes" },
   "storageProtection.dismiss": { ja: "閉じる", en: "Dismiss" },
   "storageProtection.granted": { ja: "ブラウザーがローカルのノートを自動削除から保護しています。", en: "Your browser is protecting local notes from automatic removal." },
-  "storageProtection.denied": { ja: "ブラウザーがストレージの保護を許可しませんでした。ノートをエクスポートしてバックアップを残せます。", en: "Your browser declined storage protection. Export your notes to keep a backup." },
-  "storageProtection.failed": { ja: "ストレージの保護を有効にできませんでした。ノートをエクスポートしてバックアップを残せます。", en: "Could not enable storage protection. Export your notes to keep a backup." },
-  "storageProtection.unsupported": { ja: "このブラウザーはストレージの保護に対応していません。ノートをエクスポートしてバックアップを残せます。", en: "This browser does not support storage protection. Export your notes to keep a backup." },
+  "storageProtection.denied": { ja: "ブラウザーがストレージの保護を許可しませんでした。ノートをダウンロードしてバックアップを残せます。", en: "Your browser declined storage protection. Export your notes to keep a backup." },
+  "storageProtection.failed": { ja: "ストレージの保護を有効にできませんでした。ノートをダウンロードしてバックアップを残せます。", en: "Could not enable storage protection. Export your notes to keep a backup." },
+  "storageProtection.unsupported": { ja: "このブラウザーはストレージの保護に対応していません。ノートをダウンロードしてバックアップを残せます。", en: "This browser does not support storage protection. Export your notes to keep a backup." },
   "editorToolbar.status.saveRetryMessage": { ja: "保存できませんでした。編集内容はエディターに残っています。「再試行」を選んで保存し直してください。", en: "Couldn’t save. Your edits are still in the editor. Select Retry to save again." },
   "editorToolbar.retrySave": { ja: "再試行", en: "Retry" },
   "editorToolbar.status.saveError": {
@@ -735,17 +735,17 @@ const dict = {
   // --- backup ---
   "backup.section": { ja: "バックアップ", en: "Backup" },
   "backup.description": {
-    ja: "すべてのノートとフォルダを1つのファイルに書き出します",
+    ja: "ノートとフォルダを1つのファイルにダウンロードします",
     en: "Export all notes and folders to a single file",
   },
-  "backup.export": { ja: "書き出す", en: "Export" },
+  "backup.export": { ja: "ダウンロード", en: "Export" },
   "backup.import": { ja: "読み込む", en: "Import" },
-  "backup.exporting": { ja: "書き出し中...", en: "Exporting..." },
+  "backup.exporting": { ja: "ダウンロード中...", en: "Exporting..." },
   "backup.exported": {
-    ja: (params) => `${params.count}件のノートを書き出しました`,
+    ja: (params) => `${params.count}件のノートをダウンロードしました`,
     en: (params) => `Exported ${params.count} notes`,
   },
-  "backup.exportFailed": { ja: "書き出しに失敗しました", en: "Export failed" },
+  "backup.exportFailed": { ja: "ダウンロードに失敗しました", en: "Export failed" },
   "backup.importConfirm": {
     ja: (params) => `${params.count}件のノートを読み込みます。ページが再読み込みされます。`,
     en: (params) => `Import ${params.count} notes? The page will reload.`,
@@ -762,6 +762,25 @@ const dict = {
   "backup.invalidFile": { ja: "対応していないファイル形式です", en: "Unsupported file format" },
   "backup.importing": { ja: "読み込み中...", en: "Importing..." },
   // --- end backup ---
+
+  // --- window ---
+  "window.files": { ja: "ファイル", en: "Files" },
+  "window.note": { ja: "本文", en: "Note" },
+  "window.ai": { ja: "AI", en: "AI" },
+  "window.review": { ja: "レビュー", en: "Review" },
+  "window.history": { ja: "履歴", en: "History" },
+  "window.move": { ja: (params) => `${params.name}を移動`, en: (params) => `Move ${params.name}` },
+  "window.maximize": { ja: "最大化", en: "Maximize" },
+  "window.restore": { ja: "元の大きさに戻す", en: "Restore size" },
+  "window.close": { ja: "閉じる", en: "Close" },
+  "window.divider": { ja: "境界線", en: "Divider" },
+  "window.dropSwap": { ja: "入れ替え", en: "Swap" },
+  "window.dropHere": { ja: "ここに配置", en: "Place here" },
+  "window.reset": { ja: "配置を戻す", en: "Reset layout" },
+  "window.moveBar": { ja: "メニューを移動", en: "Move menu bar" },
+  "storageProtection.section": { ja: "データ保護", en: "Data protection" },
+  "storageProtection.unprotected": { ja: "ローカル未保護", en: "Local notes not protected" },
+  // --- end window ---
 } satisfies Record<string, { ja: Entry; en: Entry }>;
 
 export type TranslationKey = keyof typeof dict;

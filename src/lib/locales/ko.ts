@@ -495,4 +495,23 @@ export const ko: Record<TranslationKey, Entry> = {
   "backup.invalidFile": "지원하지 않는 파일 형식입니다",
   "backup.importing": "가져오는 중...",
   // --- end backup ---
+
+  // --- window ---
+  "window.files": "파일",
+  "window.note": "본문",
+  "window.ai": "AI",
+  "window.review": "리뷰",
+  "window.history": "기록",
+  "window.move": (params) => `${params.name} 이동`,
+  "window.maximize": "최대화",
+  "window.restore": "원래 크기로",
+  "window.close": "닫기",
+  "window.divider": "경계선",
+  "window.dropSwap": "바꾸기",
+  "window.dropHere": "여기에 배치",
+  "window.reset": "배치 초기화",
+  "window.moveBar": "메뉴 막대 이동",
+  "storageProtection.section": "데이터 보호",
+  "storageProtection.unprotected": "로컬 노트가 보호되지 않음",
+  // --- end window ---
 };

@@ -505,4 +505,23 @@ export const fr: Record<TranslationKey, Entry> = {
   "backup.invalidFile": "Format de fichier non pris en charge",
   "backup.importing": "Importation en cours...",
   // --- end backup ---
+
+  // --- window ---
+  "window.files": "Fichiers",
+  "window.note": "Note",
+  "window.ai": "IA",
+  "window.review": "Revue",
+  "window.history": "Historique",
+  "window.move": (params) => `Déplacer ${params.name}`,
+  "window.maximize": "Agrandir",
+  "window.restore": "Rétablir la taille",
+  "window.close": "Fermer",
+  "window.divider": "Séparateur",
+  "window.dropSwap": "Échanger",
+  "window.dropHere": "Placer ici",
+  "window.reset": "Réinitialiser la disposition",
+  "window.moveBar": "Déplacer la barre de menus",
+  "storageProtection.section": "Protection des données",
+  "storageProtection.unprotected": "Notes locales non protégées",
+  // --- end window ---
 };

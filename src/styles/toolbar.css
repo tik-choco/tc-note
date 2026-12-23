@@ -29,6 +29,14 @@
 }
 
 .toolbar-save-error button {
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
   flex-shrink: 0;
 }
 

@@ -99,8 +99,8 @@ const join = async () => null;
 const folder = { id: "folder", name: "Notes", parentId: null };
 
 const toolbarProps = {
-  sidebarOpen: false, onToggleSidebar: noop, onQuickSwitch: noop, activeMeta: undefined,
-  onRetrySave: noop, onToggleFavorite: noop, activeId: "note", collabStatus: "idle",
+  sidebarOpen: false, onToggleSidebar: noop, onQuickSwitch: noop,
+  onRetrySave: noop, activeId: "note", collabStatus: "idle",
   collabRoomId: null, collabRoomSource: null, collabPeers: [], collabUser: user,
   onCollabShare: noop, onCollabLeave: noop, onCollabJoinById: join, onCollabUpdateUser: noop,
   onOpenSettings: noop, chatOpen: false, onToggleChat: noop, reviewOpen: false,
@@ -113,7 +113,7 @@ it("offers an accessible Retry action when saving fails", () => {
   const onRetrySave = vi.fn();
   const tree = EditorToolbar({ ...toolbarProps, status: "save-error:disk full", onRetrySave });
   expect(childText(tree)).toContain("Your edits are still in the editor.");
-  const retry = namedButtons(tree, 6).find(({ name }) => name === "Retry");
+  const retry = namedButtons(tree, 5).find(({ name }) => name === "Retry");
   expect(retry).toBeDefined();
   retry?.onClick?.();
   expect(onRetrySave).toHaveBeenCalledTimes(1);
@@ -122,7 +122,7 @@ it("offers an accessible Retry action when saving fails", () => {
 it("does not offer a save retry for a load error", () => {
   language = "en";
   const tree = EditorToolbar({ ...toolbarProps, status: "load-error:unavailable" });
-  expect(checkButtons(tree, 5)).not.toContain("Retry");
+  expect(checkButtons(tree, 4)).not.toContain("Retry");
 });
 
 afterEach(() => {
@@ -134,7 +134,7 @@ describe.each(["ja", "en", "zh"] as const)("button names in %s", (locale) => {
 
   it.each([true, false])("names every toolbar button with sidebar open = %s", (sidebarOpen) => {
     language = locale;
-    const labels = checkButtons(EditorToolbar({ ...toolbarProps, sidebarOpen, status: "saved" }), 5);
+    const labels = checkButtons(EditorToolbar({ ...toolbarProps, sidebarOpen, status: "saved" }), 4);
     expect(labels).toContain(t("wiki.quickSwitcher"));
     expect(labels).toContain(t("noteList.moreActions"));
     expect(labels[0]).toBe(t(sidebarOpen ? "editorToolbar.toggleSidebar.hide" : "editorToolbar.toggleSidebar.show"));

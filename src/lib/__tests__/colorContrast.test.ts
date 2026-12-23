@@ -58,6 +58,10 @@ describe("color contrast of theme tokens", () => {
 
   for (const [name, t] of Object.entries(themes)) {
     describe(name, () => {
+      it("--warn on --warn-bg is at least 4.5:1", () => {
+        expect(contrastRatio(t.warn, t["warn-bg"])).toBeGreaterThanOrEqual(4.5);
+      });
+
       for (const fg of TEXT_TOKENS) {
         for (const bg of SURFACE_TOKENS) {
           it(`--${fg} on --${bg} is at least 4.5:1`, () => {

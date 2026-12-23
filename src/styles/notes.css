@@ -257,6 +257,10 @@
 
 .folder-delete {
   display: inline-flex;
+  border: none;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
   align-items: center;
   opacity: 0;
   padding: 2px 6px;
@@ -321,6 +325,7 @@
   align-items: center;
   border-radius: var(--radius-lg);
   cursor: pointer;
+  padding-left: var(--space-2);
   gap: var(--space-1);
   transition: background-color var(--dur-fast) var(--ease);
 }
@@ -367,41 +372,6 @@
   height: 60%;
   border-radius: var(--radius-pill);
   background: var(--accent);
-}
-
-.favorite-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--text);
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-  padding: 6px 0 6px 8px;
-  font-size: 14px;
-  /* Quiet at rest on an ordinary note — the star column would otherwise
-     draw as much attention as the titles. It fades in on row hover/focus,
-     and a favorited note keeps it lit (rule below). */
-  opacity: 0;
-  transition: color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
-}
-
-.note-list li:hover .favorite-toggle,
-.favorite-toggle:focus-visible,
-.favorite-toggle.is-favorite {
-  opacity: 1;
-}
-
-.favorite-toggle:hover {
-  color: var(--text-h);
-}
-
-/* A favorited note's star stays accent-tinted so it reads at a glance,
-   even when the row isn't hovered/active. */
-.favorite-toggle.is-favorite {
-  color: var(--accent);
 }
 
 /* A real <button> (keyboard-openable) that must look like the plain row
@@ -685,12 +655,6 @@
   outline-offset: 1px;
 }
 
-/* Lit like a favorited row's star, for the same reason: it's showing state
-   ("all of these are favorites"), not just offering an action. */
-.note-bulk-btn.is-favorite {
-  color: var(--accent);
-}
-
 .note-bulk-btn--danger:hover {
   background: var(--danger-bg);
   color: var(--danger);
@@ -707,7 +671,6 @@
   .folder-delete,
   .folder-note-add,
   .folder-share-trigger,
-  .favorite-toggle,
   .note-more-btn {
     opacity: 1;
   }
@@ -717,10 +680,6 @@
   /* Comfortable row + control tap targets on touch. */
   .note-list li {
     min-height: 44px;
-  }
-
-  .favorite-toggle {
-    padding: var(--space-3) var(--space-1) var(--space-3) var(--space-3);
   }
 
   /* Expand tap targets to ~40px without growing the visuals. */

@@ -10,6 +10,8 @@ import { StatusBar } from "./StatusBar";
 
 export function NoteWorkspace(props: {
   children: ComponentChildren;
+  /** Shown inside a workspace window, which has no status bar. */
+  docked?: boolean;
   notes: NoteMeta[];
   activeId: string;
   activeMeta: NoteMeta | undefined;
@@ -29,30 +31,32 @@ export function NoteWorkspace(props: {
 
   return (
     <>
-      <div class="content-area" onClick={props.onCanvasClick}>
-        {isFirstNote && onCreateFirstNote && (
-          <NotesEmptyState
-            noteCount={0}
-            t={props.t}
-            onCreateNote={onCreateFirstNote}
-            onImportMarkdown={props.onImportMarkdown}
-          />
-        )}
-        {props.children}
-        {!isFirstNote && (
-          <>
+      <div class="note-stage">
+        <div class="content-area" onClick={props.onCanvasClick}>
+          {isFirstNote && onCreateFirstNote && (
+            <NotesEmptyState
+              noteCount={0}
+              t={props.t}
+              onCreateNote={onCreateFirstNote}
+              onImportMarkdown={props.onImportMarkdown}
+            />
+          )}
+          {props.children}
+          {!isFirstNote && (
             <BacklinksPanel noteId={props.activeId} notes={notes} onOpenNote={props.onOpenNote} />
-            <OutlinePanel outline={props.outline} onJump={props.onJump} />
-          </>
-        )}
+          )}
+        </div>
+        {!isFirstNote && <OutlinePanel outline={props.outline} onJump={props.onJump} />}
       </div>
-      <StatusBar
-        isFirstNote={isFirstNote}
-        activeMeta={props.activeMeta}
-        markdownChars={props.markdownChars}
-        collabPeers={props.collabPeers}
-        onOpenShortcuts={props.onOpenShortcuts}
-      />
+      {!props.docked && (
+        <StatusBar
+          isFirstNote={isFirstNote}
+          activeMeta={props.activeMeta}
+          markdownChars={props.markdownChars}
+          collabPeers={props.collabPeers}
+          onOpenShortcuts={props.onOpenShortcuts}
+        />
+      )}
     </>
   );
 }

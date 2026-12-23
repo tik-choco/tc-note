@@ -491,4 +491,23 @@ export const zhHant: Record<TranslationKey, Entry> = {
   "backup.invalidFile": "不支援的檔案格式",
   "backup.importing": "正在匯入...",
   // --- end backup ---
+
+  // --- window ---
+  "window.files": "檔案",
+  "window.note": "內文",
+  "window.ai": "AI",
+  "window.review": "審閱",
+  "window.history": "歷史",
+  "window.move": (params) => `移動${params.name}`,
+  "window.maximize": "最大化",
+  "window.restore": "還原大小",
+  "window.close": "關閉",
+  "window.divider": "分隔線",
+  "window.dropSwap": "交換",
+  "window.dropHere": "放在這裡",
+  "window.reset": "重設版面",
+  "window.moveBar": "移動選單列",
+  "storageProtection.section": "資料保護",
+  "storageProtection.unprotected": "本機筆記未受保護",
+  // --- end window ---
 };

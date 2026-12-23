@@ -9,6 +9,7 @@ import { requestOnboarding } from "../lib/onboarding";
 import { applyBackup, buildBackup, parseBackup } from "../lib/noteBackup";
 import { folderVaultRooms, subscribeFolderVaults, vault } from "../lib/vault";
 import { cancelVaultLink, confirmVaultLink, hasPendingVaultLink, subscribeVaultLink } from "../lib/vault/link";
+import { useStorageProtection, type StorageProtectionResult } from "../hooks/useStorageProtection";
 import { LanguagePicker } from "./LanguagePicker";
 
 // How long to leave the "imported" toast on screen before reloading, so the
@@ -49,6 +50,8 @@ export function AppSettingsPanel({
   const { language, resolvedTheme } = useAppSettings();
   const t = useT();
 
+  const storageProtection = useStorageProtection();
+  const [protectionResult, setProtectionResult] = useState<StorageProtectionResult>();
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -166,6 +169,22 @@ export function AppSettingsPanel({
           {t("settingsOnboarding.button")}
         </button>
       </div>
+
+      {storageProtection.isProtected !== null && (
+        <div class="app-settings-section">
+          <span class="app-settings-label">{t("storageProtection.section")}</span>
+          {(storageProtection.isProtected || protectionResult) && (
+            <p class="llm-settings-hint" role="status">
+              {t(`storageProtection.${storageProtection.isProtected ? "granted" : protectionResult!}`)}
+            </p>
+          )}
+          {!storageProtection.isProtected && (
+            <button type="button" onClick={async () => setProtectionResult(await storageProtection.request())}>
+              {t("storageProtection.protect")}
+            </button>
+          )}
+        </div>
+      )}
 
       <div class="app-settings-section">
         <span class="app-settings-label">{t("backup.section")}</span>

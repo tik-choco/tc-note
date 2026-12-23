@@ -1,0 +1,334 @@
+.win-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+  background: var(--bg-alt);
+  font-size: 13px;
+}
+
+.win-shell--bottom {
+  flex-direction: column-reverse;
+}
+
+.win-shell--left {
+  flex-direction: row;
+}
+
+.win-shell--right {
+  flex-direction: row-reverse;
+}
+
+.win-bar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex: 0 0 48px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 8px 8px 0;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.win-shell--bottom > .win-bar {
+  margin: 0 8px 8px;
+}
+
+.win-shell--left > .win-bar,
+.win-shell--right > .win-bar {
+  flex-direction: column;
+  min-height: 0;
+  padding: 8px 0;
+}
+
+.win-shell--left > .win-bar {
+  margin: 8px 0 8px 8px;
+}
+
+.win-shell--right > .win-bar {
+  margin: 8px 8px 8px 0;
+}
+
+.win-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin: 5px;
+}
+
+.win {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.win,
+.win-sash {
+  transition: left var(--dur-med, 240ms) var(--ease),
+    top var(--dur-med, 240ms) var(--ease),
+    width var(--dur-med, 240ms) var(--ease),
+    height var(--dur-med, 240ms) var(--ease);
+}
+
+.win[hidden] {
+  display: none;
+}
+
+.win-area--live > :is(.win, .win-sash) {
+  transition: none;
+}
+
+.win-grip,
+.win-bar-grip,
+.win-tools > button {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-subtle);
+}
+
+.win-grip,
+.win-bar-grip,
+.win-sash {
+  touch-action: none;
+  user-select: none;
+}
+
+.win-grip,
+.win-bar-grip {
+  cursor: grab;
+}
+
+.win-grip:active,
+.win-bar-grip:active {
+  cursor: grabbing;
+}
+
+.win-tools > button {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.win-tools > button:hover,
+.win-tools > button:focus-visible {
+  background: var(--surface-3);
+  color: var(--text-h);
+}
+
+.win-top {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 26px;
+}
+
+.win-grip {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 14px;
+  outline-offset: -2px;
+}
+
+.win-grip::before {
+  width: 28px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  content: "";
+}
+
+.win-bar-grip {
+  align-self: stretch;
+  flex: 0 0 10px;
+  outline-offset: -2px;
+}
+
+.win-bar-grip::before {
+  width: 4px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  content: "";
+}
+
+.win-shell--left .win-bar-grip::before,
+.win-shell--right .win-bar-grip::before {
+  width: 24px;
+  height: 4px;
+}
+
+.win-bar-grip:hover::before,
+.win-bar-grip:focus-visible::before,
+.win-grip:hover::before,
+.win-grip:focus-visible::before,
+.win-grip:active::before {
+  background: var(--accent);
+}
+
+.win-tools {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.win-top:focus-within > .win-tools,
+.win-top:hover > .win-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.win-tools > button {
+  cursor: pointer;
+  outline-offset: -2px;
+}
+
+.win-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin-top: 26px;
+  overflow: hidden;
+}
+
+.win-sash {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  outline-offset: -2px;
+}
+
+.win-sash--row {
+  width: 8px;
+  margin-left: -4px;
+  cursor: col-resize;
+}
+
+.win-sash--col {
+  height: 8px;
+  margin-top: -4px;
+  cursor: row-resize;
+}
+
+.win-sash::before {
+  border-radius: 2px;
+  background: var(--border-strong);
+  content: "";
+  pointer-events: none;
+}
+
+.win-sash--row::before {
+  width: 2px;
+  height: min(40px, 100%);
+}
+
+.win-sash--col::before {
+  width: min(40px, 100%);
+  height: 2px;
+}
+
+.win-sash:is(:hover, :focus-visible, .win-sash--active)::before {
+  background: var(--accent);
+}
+
+.win-sash--row:is(:hover, :focus-visible, .win-sash--active)::before {
+  width: 4px;
+  height: 100%;
+}
+
+.win-sash--col:is(:hover, :focus-visible, .win-sash--active)::before {
+  width: 100%;
+  height: 4px;
+}
+
+.win-drop-hint {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent-bg);
+  pointer-events: none;
+}
+
+.win-drop-hint > span,
+.win-drag-chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.win-drag-chip {
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.win-bar-preview {
+  position: absolute;
+  z-index: 4;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent-bg);
+  pointer-events: none;
+}
+
+.win-bar-preview--top {
+  inset: 2px 8px auto;
+  height: 8px;
+}
+
+.win-bar-preview--bottom {
+  inset: auto 8px 2px;
+  height: 8px;
+}
+
+.win-bar-preview--left {
+  inset: 8px auto 8px 2px;
+  width: 8px;
+}
+
+.win-bar-preview--right {
+  inset: 8px 2px 8px auto;
+  width: 8px;
+}
+
+@media (hover: none) {
+  .win-tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .win,
+  .win-sash {
+    transition: none;
+  }
+}

@@ -1,3 +1,4 @@
+import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { CollabStatus, CollabUser, PeerInfo } from "../lib/collab";
 import type { RoomSource } from "../hooks/useCollab";
@@ -26,6 +27,9 @@ export function CollabButton(props: {
   onLeave: () => void;
   onJoinById: (roomId: string) => Promise<string | null>;
   onUpdateUser: (user: CollabUser) => void;
+  /** The button sits at a window's left edge: open rightwards, and in viewport
+   * coordinates so the window's frame doesn't clip the popover. */
+  docked?: boolean;
 }) {
   const { status, roomId, roomSource, peers, user, activeNoteId, onShare, onLeave, onJoinById, onUpdateUser } =
     props;
@@ -39,6 +43,7 @@ export function CollabButton(props: {
   const [joining, setJoining] = useState(false);
   const [nameDraft, setNameDraft] = useState(user.name);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const [popoverStyle, setPopoverStyle] = useState<JSX.CSSProperties>();
 
   usePopoverDismiss(popoverRef, open, () => setOpen(false));
 
@@ -51,6 +56,18 @@ export function CollabButton(props: {
   // Only toggles the popover — starting a room is an explicit button inside
   // it, so a stray click on the icon can't silently begin sharing the note.
   function handleClick() {
+    const rect = props.docked ? popoverRef.current?.getBoundingClientRect() : undefined;
+    if (rect) {
+      const top = rect.bottom + 6;
+      setPopoverStyle({
+        position: "fixed",
+        top: `${top}px`,
+        right: "auto",
+        left: `${Math.max(8, Math.min(rect.left, window.innerWidth - 288))}px`,
+        maxHeight: `${Math.max(160, window.innerHeight - top - 8)}px`,
+        overflowY: "auto",
+      });
+    }
     setOpen((v) => !v);
   }
 
@@ -114,7 +131,7 @@ export function CollabButton(props: {
         </div>
       )}
       {open && (
-        <div class="collab-popover">
+        <div class="collab-popover" style={popoverStyle}>
           <div class={`collab-badge collab-badge--${status}`}>
             <span class="collab-badge-dot" aria-hidden="true" />
             {t(`collabButton.status.${status}`)}

@@ -503,4 +503,23 @@ export const de: Record<TranslationKey, Entry> = {
   "backup.invalidFile": "Nicht unterstütztes Dateiformat",
   "backup.importing": "Wird importiert...",
   // --- end backup ---
+
+  // --- window ---
+  "window.files": "Dateien",
+  "window.note": "Notiz",
+  "window.ai": "KI",
+  "window.review": "Bewertung",
+  "window.history": "Verlauf",
+  "window.move": (params) => `${params.name} verschieben`,
+  "window.maximize": "Maximieren",
+  "window.restore": "Größe wiederherstellen",
+  "window.close": "Schließen",
+  "window.divider": "Trennlinie",
+  "window.dropSwap": "Tauschen",
+  "window.dropHere": "Hier ablegen",
+  "window.reset": "Anordnung zurücksetzen",
+  "window.moveBar": "Menüleiste verschieben",
+  "storageProtection.section": "Schutz vor Löschung",
+  "storageProtection.unprotected": "Lokale Notizen nicht geschützt",
+  // --- end window ---
 };

@@ -44,6 +44,8 @@
   --success-bg: rgba(13, 148, 136, 0.1);
   --danger: #b91c1c;
   --danger-bg: rgba(220, 38, 38, 0.08);
+  --warn: #8a4b08;
+  --warn-bg: #fef3e2;
 
   /* Placeholder text keeps >=4.5:1 contrast against every surface in both
      themes — no opacity tricks, which drop it below AA. */
@@ -81,11 +83,10 @@
   --space-6: 24px;
   --space-7: 32px;
 
-  /* Radii — Material Design 3 shape scale (small/medium/large corner
-     containers), rounded up a step for a softer, more modern silhouette. */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  /* Radii: controls, rows and fields, then windows and popovers. */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
   --radius-pill: 999px;
 
   /* Motion */
@@ -131,17 +132,17 @@
 
   --text: #a2a8b3;
   --text-h: #e8eaed;
-  --text-subtle: #8a909c;
+  --text-subtle: #9aa0ac;
 
-  --bg: #14161b;
+  --bg: #1a1d23;
   --bg-alt: #0e1015;
-  --surface: #14161b;
-  --surface-2: #1a1d23;
-  --surface-3: #23262e;
-  --border: #282c34;
-  --border-strong: #3a3f4a;
-  --code-bg: #1a1d23;
-  --surface-hover: #23262e;
+  --surface: #1a1d23;
+  --surface-2: #20242b;
+  --surface-3: #2a2e37;
+  --border: #2f333d;
+  --border-strong: #454b57;
+  --code-bg: #23262e;
+  --surface-hover: #2a2e37;
 
   --accent: #2dd4bf;
   --accent-hover: #3fdccb;
@@ -155,8 +156,10 @@
   --success-bg: rgba(45, 212, 191, 0.14);
   --danger: #f87171;
   --danger-bg: rgba(248, 113, 113, 0.12);
+  --warn: #fbbf77;
+  --warn-bg: #33240f;
 
-  --text-placeholder: #8a8f9a;
+  --text-placeholder: #9aa0ac;
   --overlay: rgba(0, 0, 0, 0.6);
   --ring: rgba(45, 212, 191, 0.55);
   --header-bg: rgba(20, 22, 27, 0.72);
@@ -172,17 +175,17 @@
 
     --text: #a2a8b3;
     --text-h: #e8eaed;
-    --text-subtle: #8a909c;
+    --text-subtle: #9aa0ac;
 
-    --bg: #14161b;
+    --bg: #1a1d23;
     --bg-alt: #0e1015;
-    --surface: #14161b;
-    --surface-2: #1a1d23;
-    --surface-3: #23262e;
-    --border: #282c34;
-    --border-strong: #3a3f4a;
-    --code-bg: #1a1d23;
-    --surface-hover: #23262e;
+    --surface: #1a1d23;
+    --surface-2: #20242b;
+    --surface-3: #2a2e37;
+    --border: #2f333d;
+    --border-strong: #454b57;
+    --code-bg: #23262e;
+    --surface-hover: #2a2e37;
 
     --accent: #2dd4bf;
     --accent-hover: #3fdccb;
@@ -196,8 +199,10 @@
     --success-bg: rgba(45, 212, 191, 0.14);
     --danger: #f87171;
     --danger-bg: rgba(248, 113, 113, 0.12);
+    --warn: #fbbf77;
+    --warn-bg: #33240f;
 
-    --text-placeholder: #8a8f9a;
+    --text-placeholder: #9aa0ac;
     --overlay: rgba(0, 0, 0, 0.6);
     --ring: rgba(45, 212, 191, 0.55);
     --header-bg: rgba(20, 22, 27, 0.72);

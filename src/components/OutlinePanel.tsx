@@ -36,7 +36,7 @@ export function OutlinePanel(props: { outline: OutlineItem[]; onJump: (offset: n
     const root = rootRef.current;
     if (!root) return;
     const scrollContainer =
-      (root.closest(".content-area") as HTMLElement | null) ?? root.parentElement;
+      root.parentElement?.querySelector<HTMLElement>(".content-area") ?? root.parentElement;
     const blockEditor = scrollContainer?.querySelector(".block-editor");
     if (!scrollContainer || !blockEditor || outline.length === 0) {
       setActiveOffset(null);

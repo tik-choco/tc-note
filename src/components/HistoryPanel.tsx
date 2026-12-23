@@ -19,7 +19,8 @@ export function HistoryPanel(props: {
    * only as a signal to re-read the version list after a fresh autosave
    * lands, not displayed. */
   status: string;
-  onClose: () => void;
+  /** Omitted when a workspace window owns the panel. */
+  onClose?: () => void;
   /** Called with the restored Markdown once it's been fetched — the caller
    * is responsible for actually applying it (through the normal edit path,
    * so autosave/collab pick it up) and showing the restored/failed toast. */
@@ -102,19 +103,15 @@ export function HistoryPanel(props: {
   return (
     <aside class="history-panel" role="complementary" aria-label={t("history.title")}>
       <div class="history-panel-header">
-        <span class="history-panel-title">{t("history.title")}</span>
+        {onClose && <span class="history-panel-title">{t("history.title")}</span>}
         {versions.length > 0 && (
           <span class="history-panel-count">{t("history.versionCount", { count: versions.length })}</span>
         )}
-        <button
-          type="button"
-          class="icon-btn"
-          onClick={onClose}
-          aria-label={t("history.close")}
-          title={t("history.close")}
-        >
-          <Icon name="close" size={18} />
-        </button>
+        {onClose && (
+          <button type="button" class="icon-btn" onClick={onClose} aria-label={t("history.close")} title={t("history.close")}>
+            <Icon name="close" size={18} />
+          </button>
+        )}
       </div>
 
       <div class="history-panel-body">

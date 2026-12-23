@@ -95,7 +95,8 @@ export function ReviewPanel(props: {
   noteTitle: string;
   noteText: string;
   language: string;
-  onClose: () => void;
+  /** Omitted when a workspace window owns the panel: no title or close button. */
+  onClose?: () => void;
   /** Identifies which note this panel's review task belongs to, so the queue
    * can track/dedupe/retain per-note and reviews for different notes don't
    * collide. Falls back to a fixed key when the caller hasn't wired a real
@@ -155,7 +156,14 @@ export function ReviewPanel(props: {
   const rawResponse = parsed && !parsed.ok ? parsed.raw : null;
 
   // Free/local, no button needed — recomputed whenever the note text changes.
-  const duplicateMatches = useMemo(() => findDuplicateSentences(splitBlocks(noteText)), [noteText]);
+  // The scan is quadratic and this panel can stay open while typing, so it
+  // waits for a pause instead of running on every keystroke.
+  const [scannedText, setScannedText] = useState(noteText);
+  useEffect(() => {
+    const timer = setTimeout(() => setScannedText(noteText), 400);
+    return () => clearTimeout(timer);
+  }, [noteText]);
+  const duplicateMatches = useMemo(() => findDuplicateSentences(splitBlocks(scannedText)), [scannedText]);
   // A handful of matches are shown expanded by default; a longer list starts
   // collapsed so the panel doesn't open dominated by the free check.
   const duplicatesDefaultOpen = duplicateMatches.length > 0 && duplicateMatches.length <= 3;
@@ -225,18 +233,14 @@ export function ReviewPanel(props: {
 
   return (
     <aside class="review-panel" role="complementary" aria-label={t("reviewPanel.title")}>
-      <div class="review-panel-header">
-        <span class="review-panel-title">{t("reviewPanel.title")}</span>
-        <button
-          type="button"
-          class="icon-btn"
-          onClick={onClose}
-          aria-label={t("reviewPanel.close")}
-          title={t("reviewPanel.close")}
-        >
-          <Icon name="close" size={18} />
-        </button>
-      </div>
+      {onClose && (
+        <div class="review-panel-header">
+          <span class="review-panel-title">{t("reviewPanel.title")}</span>
+          <button type="button" class="icon-btn" onClick={onClose} aria-label={t("reviewPanel.close")} title={t("reviewPanel.close")}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+      )}
 
       <div class="review-panel-body">
         <section class="review-section">

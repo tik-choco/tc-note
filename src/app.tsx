@@ -15,9 +15,7 @@ import {
   restoreNote,
   saveNote,
   setFolderRoom,
-  setNoteFavorite,
   setNoteFolder,
-  toggleFavorite,
   type Folder,
   type NoteMeta,
 } from "./lib/mistlib";
@@ -49,6 +47,10 @@ import { useNoteSession } from "./hooks/useNoteSession";
 import { useNoteSelection } from "./hooks/useNoteSelection";
 import { useNoteUrlSync } from "./hooks/useNoteUrlSync";
 import { useToast } from "./hooks/useToast";
+import { useNarrowScreen } from "./hooks/useNarrowScreen";
+import { useStorageProtection } from "./hooks/useStorageProtection";
+import { useWindowLayout } from "./hooks/useWindowLayout";
+import type { WindowId } from "./lib/windowLayout";
 import { folderSync } from "./lib/folderSync";
 import { validRoom } from "./lib/folderRecords";
 import { useCollab } from "./hooks/useCollab";
@@ -65,6 +67,11 @@ import { Toast } from "./components/Toast";
 import { SettingsModal } from "./components/SettingsModal";
 import { LlmChatPanel } from "./components/LlmChatPanel";
 import { ReviewPanel } from "./components/ReviewPanel";
+import { WindowShell } from "./components/WindowShell";
+import { WorkspaceMenu } from "./components/WorkspaceMenu";
+import { CollabButton } from "./components/CollabButton";
+import { Icon } from "./components/Icon";
+import { saveStatus } from "./components/saveStatus";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { GlobalSearchModal } from "./components/GlobalSearchModal";
 import { TranslateHoverLayer } from "./components/TranslateHoverLayer";
@@ -94,6 +101,14 @@ export function App() {
   // On narrow screens the sidebar is a fixed overlay (see layout.css), so it
   // starts closed there instead of covering the editor.
   const [sidebarOpen, setSidebarOpen] = useState(() => !isNarrowScreen());
+  // Wide screens tile everything into windows; narrow ones keep the overlay
+  // sidebar and drawers.
+  const narrow = useNarrowScreen();
+  useEffect(() => {
+    if (narrow) setSidebarOpen(false);
+  }, [narrow]);
+  const layout = useWindowLayout();
+  const storageProtection = useStorageProtection();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchMode, setSearchMode] = useState<"full" | "title" | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -191,7 +206,7 @@ export function App() {
     const latest = created[created.length - 1];
     showToast(tRef.current("meetingShare.imported", { title: latest.title }), () => {
       void selectNoteRef.current(latest.id);
-      if (isNarrowScreen()) setSidebarOpen(false);
+      revealNoteRef.current();
     }, "meetingShare.openNote");
   }), []);
 
@@ -206,7 +221,10 @@ export function App() {
       schedulePublishNoteDocIndex();
       showToast(tRef.current("app.notesAutoImported", { count: created.length }));
       const newest = created[created.length - 1];
-      if (newest) selectNoteRef.current(newest.id);
+      if (newest) {
+        selectNoteRef.current(newest.id);
+        revealNoteRef.current();
+      }
     });
     try {
       const existing = readShared(noteInboxTopic);
@@ -330,7 +348,6 @@ export function App() {
     );
   }, [notes, query]);
 
-  const favorites = searched.filter((n) => n.favorite);
   const folderIds = new Set(folders.map((folder) => folder.id));
   const unfiledNotes = searched.filter((n) => n.folderId === null || !folderIds.has(n.folderId));
 
@@ -339,8 +356,6 @@ export function App() {
   // mutations the single-note handlers above already own.
   const existingNoteIds = useMemo(() => new Set(notes.map((n) => n.id)), [notes]);
   const noteSelection = useNoteSelection(existingNoteIds);
-  const selectedNotes = notes.filter((n) => noteSelection.selectedIds.has(n.id));
-  const selectionAllFavorite = selectedNotes.length > 0 && selectedNotes.every((n) => n.favorite);
 
   function notesInFolder(folderId: string): NoteMeta[] {
     return searched.filter((n) => n.folderId === folderId);
@@ -434,19 +449,6 @@ export function App() {
     });
   }
 
-  // Drives the whole selection to one state rather than flipping each note:
-  // a mixed selection favorites everything (the additive reading), and only an
-  // all-favorites selection un-favorites. The selection deliberately survives,
-  // so the user can keep acting on the same notes.
-  function handleBulkToggleFavorite(ids: string[]) {
-    const selected = notes.filter((n) => ids.includes(n.id));
-    if (selected.length === 0) return;
-    const favorite = !selected.every((n) => n.favorite);
-    let index = notes;
-    for (const note of selected) index = setNoteFavorite(note.id, favorite);
-    setNotes(index.slice().sort((a, b) => b.updatedAt - a.updatedAt));
-  }
-
   function handleSetFolderRoom(folderId: string, roomId: string | null) {
     const oldRoom = roomId === null ? folders.find(folder => folder.id === folderId)?.roomId : null;
     // Capture election and the acknowledged head while this room is still joined.
@@ -476,13 +478,6 @@ export function App() {
     });
   }
 
-  function handleToggleFavorite(id: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) {
-    e.stopPropagation();
-    // Sorted like every other note-list update — the stored index is in save
-    // order, so handing it over raw would shuffle the sidebar on a star click.
-    setNotes(toggleFavorite(id).slice().sort((a, b) => b.updatedAt - a.updatedAt));
-  }
-
   // Restoring a past version goes through the exact same setters a normal
   // edit uses (session.setContent/setBlocksSnapshot) rather than writing
   // straight to storage — so the change marks the session dirty, autosave
@@ -501,11 +496,18 @@ export function App() {
     showToast(t("history.restoreFailed"));
   }
 
-  // On narrow screens the sidebar overlays the editor, so opening or creating
-  // a note should reveal the editor by closing it. Desktop keeps it open.
+  // Opening or creating a note must end with the note on screen: the sidebar
+  // overlays it on narrow screens, and its window can be closed on wide ones.
+  function revealNote() {
+    if (isNarrowScreen()) setSidebarOpen(false);
+    else layout.open("note");
+  }
+  const revealNoteRef = useRef(revealNote);
+  revealNoteRef.current = revealNote;
+
   function handleSelectNote(id: string) {
     session.selectNote(id);
-    if (isNarrowScreen()) setSidebarOpen(false);
+    revealNote();
   }
 
   const wikiTitles = useMemo(() => notes.map((note) => note.title), [notes]);
@@ -513,12 +515,15 @@ export function App() {
   function handleOpenWikiLink(target: string) {
     const note = resolveWikiLink(listNotes(), target);
     if (note) handleSelectNote(note.id);
-    else void session.startNewNote(activeMeta?.folderId ?? null, target);
+    else {
+      void session.startNewNote(activeMeta?.folderId ?? null, target);
+      revealNote();
+    }
   }
 
   function handleNewNote() {
     session.startNewNote();
-    if (isNarrowScreen()) setSidebarOpen(false);
+    revealNote();
   }
 
   async function handleMeetingNote() {
@@ -558,7 +563,7 @@ export function App() {
   function handleNewNoteInFolder(folderId: string) {
     session.startNewNote(folderId);
     setExpandedFolders((prev) => new Set(prev).add(folderId));
-    if (isNarrowScreen()) setSidebarOpen(false);
+    revealNote();
   }
   // The Alt+N effect below registers once ([] deps); going through a ref keeps
   // it calling the current closure instead of a first-render one whose stale
@@ -916,6 +921,7 @@ export function App() {
       if (e.key === "k") {
         e.preventDefault();
         setSearchOpen(true);
+        if (!isNarrowScreen()) layout.open("files");
         requestAnimationFrame(() => searchInputRef.current?.focus());
         return;
       }
@@ -931,156 +937,277 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return (
-    <div class="layout">
-      <Sidebar
-        open={sidebarOpen}
-        query={query}
-        onQueryChange={setQuery}
-        onNewNote={handleNewNote}
-        onToday={handleToday}
-        onMeetingNote={handleMeetingNote}
-        onNewNoteInFolder={handleNewNoteInFolder}
-        onImportFile={handleImportFile}
-        hasAnyNotes={notes.length > 0}
-        searchOpen={searchOpen}
-        onSearchOpenChange={setSearchOpen}
-        searchInputRef={searchInputRef}
-        favorites={favorites}
-        unfiledNotes={unfiledNotes}
-        folders={folders}
-        notesInFolder={notesInFolder}
-        expandedFolders={expandedFolders}
-        onToggleFolderExpanded={toggleFolderExpanded}
-        creatingFolder={creatingFolder}
-        newFolderName={newFolderName}
-        onNewFolderNameChange={setNewFolderName}
-        onCreateFolder={handleCreateFolder}
-        onCancelCreateFolder={() => {
-          setNewFolderName("");
-          setCreatingFolder(false);
+  const canShareMeeting = !!activeMeta && isMeetingInboxNote(activeMeta.id) && !!content.trim() &&
+    session.status !== "loading" && !session.status.startsWith("load-error:");
+  function openMeetingShare() {
+    if (activeMeta) setMeetingShareDraft({ noteId: activeId, title: title.trim() || activeMeta.title, markdown: content });
+  }
+
+  async function handleProtectStorage() {
+    showToast(t(`storageProtection.${await storageProtection.request()}`));
+  }
+
+  const sidebar = (
+    <Sidebar
+      docked={!narrow}
+      open={sidebarOpen}
+      onFullSearch={narrow ? undefined : () => setSearchMode("full")}
+      query={query}
+      onQueryChange={setQuery}
+      onNewNote={handleNewNote}
+      onToday={handleToday}
+      onMeetingNote={handleMeetingNote}
+      onNewNoteInFolder={handleNewNoteInFolder}
+      onImportFile={handleImportFile}
+      hasAnyNotes={notes.length > 0}
+      searchOpen={searchOpen}
+      onSearchOpenChange={setSearchOpen}
+      searchInputRef={searchInputRef}
+      unfiledNotes={unfiledNotes}
+      folders={folders}
+      notesInFolder={notesInFolder}
+      expandedFolders={expandedFolders}
+      onToggleFolderExpanded={toggleFolderExpanded}
+      creatingFolder={creatingFolder}
+      newFolderName={newFolderName}
+      onNewFolderNameChange={setNewFolderName}
+      onCreateFolder={handleCreateFolder}
+      onCancelCreateFolder={() => {
+        setNewFolderName("");
+        setCreatingFolder(false);
+      }}
+      onStartCreateFolder={() => setCreatingFolder((v) => !v)}
+      onDeleteFolder={handleDeleteFolder}
+      onSetFolderRoom={handleSetFolderRoom}
+      manuallySharedNoteIds={noManualShares}
+      connectedNoteId={activeFolder?.shared && collab.peers.length > 0 ? activeId : null}
+      activeId={activeId}
+      onSelectNote={handleSelectNote}
+      onDeleteNote={handleDelete}
+      onMoveFolder={handleMoveFolder}
+      selection={noteSelection}
+      onBulkMoveFolder={handleBulkMoveFolder}
+      onBulkDelete={handleBulkDelete}
+    />
+  );
+
+  const noteBody = (
+    <>
+      <input
+        ref={firstNoteImportRef}
+        type="file"
+        accept=".md"
+        hidden
+        onChange={(event) => {
+          const input = event.currentTarget;
+          const file = input.files?.[0];
+          input.value = "";
+          if (file) void handleImportFile(file, input.accept, true);
         }}
-        onStartCreateFolder={() => setCreatingFolder((v) => !v)}
-        onDeleteFolder={handleDeleteFolder}
-        onSetFolderRoom={handleSetFolderRoom}
-        manuallySharedNoteIds={noManualShares}
-        connectedNoteId={activeFolder?.shared && collab.peers.length > 0 ? activeId : null}
-        activeId={activeId}
-        onSelectNote={handleSelectNote}
-        onDeleteNote={handleDelete}
-        onToggleFavorite={handleToggleFavorite}
-        onMoveFolder={handleMoveFolder}
-        selection={noteSelection}
-        selectionAllFavorite={selectionAllFavorite}
-        onBulkMoveFolder={handleBulkMoveFolder}
-        onBulkToggleFavorite={handleBulkToggleFavorite}
-        onBulkDelete={handleBulkDelete}
       />
-
-      {/* Scrim behind the mobile overlay sidebar — display:none above 768px
-          (layout.css), so rendering it whenever open is desktop-safe. */}
-      {sidebarOpen && <div class="sidebar-backdrop" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
-
-      <main class="editor-pane">
-        <EditorToolbar
-          sidebarOpen={sidebarOpen}
-          onToggleSidebar={() => setSidebarOpen((v) => !v)}
-          onQuickSwitch={() => setSearchMode("title")}
-          activeMeta={activeMeta}
-          status={session.status}
-          onRetrySave={session.retrySave}
-          onToggleFavorite={handleToggleFavorite}
-          activeId={activeId}
-          collabStatus={activeFolder?.shared ? collab.status : "idle"}
-          collabRoomId={activeFolder?.shared ? folderRoomId : null}
-          collabRoomSource={activeFolder ? "folder" : null}
+      <NoteWorkspace
+        docked={!narrow}
+        notes={notes}
+        activeId={activeId}
+        activeMeta={activeMeta}
+        outline={outline}
+        markdownChars={content.length}
+        collabPeers={collab.peers}
+        onOpenNote={handleSelectNote}
+        onJump={blockActions.jumpToOffset}
+        onCanvasClick={handleCanvasClick}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onCreateFirstNote={onboardingOpen ? undefined : handleNewNote}
+        onImportMarkdown={() => firstNoteImportRef.current?.click()}
+        t={t}
+      >
+        <BlockEditor
+          isFirstNote={notes.length === 0}
+          titleInputRef={session.titleInputRef}
+          title={title}
+          onTitleChange={session.setTitle}
+          blocks={blocksSnapshot}
+          blockIds={collab.blockIds}
+          activeBlockIndex={activeBlockIndex}
+          onActivate={handleActivateBlock}
+          onEnterBody={handleEnterBody}
+          onChange={blockActions.updateBlock}
+          onDeactivate={blockActions.deactivateBlock}
+          onAddBlock={blockActions.addBlockAtEnd}
+          onSplit={blockActions.splitBlockAtCursor}
+          onMergeIntoPrevious={blockActions.mergeIntoPrevious}
+          onMergeNext={blockActions.mergeNext}
+          onSelectRange={selectBlockRange}
+          onInsertAfter={blockActions.insertBlockAfter}
+          onInsertBlocksAfter={blockActions.insertBlocksAfter}
+          onFileTooLarge={(name) => showToast(t("blockEditor.fileTooLarge", { name }))}
+          onImagePasteProcessing={() => showToast(t("imagePaste.processing"))}
+          onImagePasteFailed={() => showToast(t("imagePaste.failed"))}
+          onImagePasteTooLarge={(name) => showToast(t("imagePaste.tooLarge", { name }))}
+          onEscalateSelectAll={handleEscalateSelectAll}
+          onExtendBlockSelection={handleExtendBlockSelection}
+          onNavigateBlock={handleNavigateBlock}
+          selectedBlocks={selectedBlocks}
+          onShiftSelectBlock={handleShiftSelectBlock}
+          onClearSelection={clearBlockSelection}
+          onReorder={blockActions.reorderBlock}
           collabPeers={collab.peers}
-          collabUser={collab.user}
-          onCollabShare={handleCollabShare}
-          onCollabLeave={handleCollabLeave}
-          onCollabJoinById={handleCollabJoinById}
-          onCollabUpdateUser={collab.updateUser}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onNewNote={handleNewNote}
-          onFullSearch={() => setSearchMode("full")}
-          chatOpen={panel === "chat"}
-          onToggleChat={() => togglePanel("chat")}
-          reviewOpen={panel === "review"}
-          onToggleReview={() => togglePanel("review")}
-          historyOpen={panel === "history"}
-          onToggleHistory={() => togglePanel("history")}
-          onShareMeeting={activeMeta && isMeetingInboxNote(activeMeta.id) && content.trim() &&
-            session.status !== "loading" && !session.status.startsWith("load-error:")
-            ? () => setMeetingShareDraft({ noteId: activeId, title: title.trim() || activeMeta.title, markdown: content })
-            : undefined}
+          bibliography={bibliography}
+          wikiTitles={wikiTitles}
+          onOpenWikiLink={handleOpenWikiLink}
         />
+      </NoteWorkspace>
+    </>
+  );
 
-        <StorageProtectionOffer hasSaved={session.hasSaved} />
+  // Narrow screens open these as drawers with a close button; on wide screens
+  // the window around them has its own.
+  function renderChat(onClose?: () => void) {
+    return (
+      <LlmChatPanel net={llmNet} noteId={activeId ?? undefined} noteTitle={title} noteText={content} onClose={onClose} />
+    );
+  }
+  function renderReview(onClose?: () => void) {
+    return (
+      <ReviewPanel
+        net={llmNet}
+        noteId={activeId ?? undefined}
+        noteTitle={title}
+        noteText={content}
+        language={language}
+        onClose={onClose}
+      />
+    );
+  }
+  function renderHistory(onClose?: () => void) {
+    return (
+      <HistoryPanel
+        noteId={activeId}
+        status={session.status}
+        onClose={onClose}
+        onRestore={handleRestoreVersion}
+        onRestoreFailed={handleRestoreVersionFailed}
+      />
+    );
+  }
 
-        <input
-          ref={firstNoteImportRef}
-          type="file"
-          accept=".md"
-          hidden
-          onChange={(event) => {
-            const input = event.currentTarget;
-            const file = input.files?.[0];
-            input.value = "";
-            if (file) void handleImportFile(file, input.accept, true);
-          }}
-        />
-        <NoteWorkspace
-          notes={notes}
-          activeId={activeId}
-          activeMeta={activeMeta}
-          outline={outline}
-          markdownChars={content.length}
-          collabPeers={collab.peers}
-          onOpenNote={handleSelectNote}
-          onJump={blockActions.jumpToOffset}
-          onCanvasClick={handleCanvasClick}
-          onOpenShortcuts={() => setShortcutsOpen(true)}
-          onCreateFirstNote={onboardingOpen ? undefined : handleNewNote}
-          onImportMarkdown={() => firstNoteImportRef.current?.click()}
-          t={t}
-        >
-          <BlockEditor
-            isFirstNote={notes.length === 0}
-            titleInputRef={session.titleInputRef}
-            title={title}
-            onTitleChange={session.setTitle}
-            blocks={blocksSnapshot}
-            blockIds={collab.blockIds}
-            activeBlockIndex={activeBlockIndex}
-            onActivate={handleActivateBlock}
-            onEnterBody={handleEnterBody}
-            onChange={blockActions.updateBlock}
-            onDeactivate={blockActions.deactivateBlock}
-            onAddBlock={blockActions.addBlockAtEnd}
-            onSplit={blockActions.splitBlockAtCursor}
-            onMergeIntoPrevious={blockActions.mergeIntoPrevious}
-            onMergeNext={blockActions.mergeNext}
-            onSelectRange={selectBlockRange}
-            onInsertAfter={blockActions.insertBlockAfter}
-            onInsertBlocksAfter={blockActions.insertBlocksAfter}
-            onFileTooLarge={(name) => showToast(t("blockEditor.fileTooLarge", { name }))}
-            onImagePasteProcessing={() => showToast(t("imagePaste.processing"))}
-            onImagePasteFailed={() => showToast(t("imagePaste.failed"))}
-            onImagePasteTooLarge={(name) => showToast(t("imagePaste.tooLarge", { name }))}
-            onEscalateSelectAll={handleEscalateSelectAll}
-            onExtendBlockSelection={handleExtendBlockSelection}
-            onNavigateBlock={handleNavigateBlock}
-            selectedBlocks={selectedBlocks}
-            onShiftSelectBlock={handleShiftSelectBlock}
-            onClearSelection={clearBlockSelection}
-            onReorder={blockActions.reorderBlock}
-            collabPeers={collab.peers}
-            bibliography={bibliography}
-            wikiTitles={wikiTitles}
-            onOpenWikiLink={handleOpenWikiLink}
+  const windowLabels: Record<WindowId, string> = {
+    files: t("window.files"),
+    note: t("window.note"),
+    ai: t("window.ai"),
+    review: t("window.review"),
+    history: t("window.history"),
+  };
+
+  function renderWindow(id: WindowId) {
+    if (id === "files") return sidebar;
+    if (id === "ai") return renderChat();
+    if (id === "review") return renderReview();
+    if (id === "history") return renderHistory();
+    return (
+      <>
+        <div class="note-head">
+          <CollabButton
+            docked
+            status={activeFolder?.shared ? collab.status : "idle"}
+            roomId={activeFolder?.shared ? folderRoomId : null}
+            roomSource={activeFolder ? "folder" : null}
+            peers={collab.peers}
+            user={collab.user}
+            activeNoteId={activeId}
+            onShare={handleCollabShare}
+            onLeave={handleCollabLeave}
+            onJoinById={handleCollabJoinById}
+            onUpdateUser={collab.updateUser}
           />
-        </NoteWorkspace>
-      </main>
+          {canShareMeeting && (
+            <button
+              type="button"
+              class="icon-btn"
+              onClick={openMeetingShare}
+              title={t("meetingShare.title")}
+              aria-label={t("meetingShare.title")}
+              aria-haspopup="dialog"
+            >
+              <Icon name="send" size={16} />
+            </button>
+          )}
+          {saveStatus(t, session.status, session.retrySave)}
+        </div>
+        {noteBody}
+      </>
+    );
+  }
+
+  function isWindowVisible(id: WindowId): boolean {
+    return layout.isOpen(id) && (layout.maximized === null || layout.maximized === id);
+  }
+
+  const closePanel = () => setPanel(null);
+
+  return (
+    <>
+      {narrow ? (
+        <div class="layout">
+          {sidebar}
+
+          {/* Scrim behind the overlay sidebar. */}
+          {sidebarOpen && <div class="sidebar-backdrop" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
+
+          <main class="editor-pane">
+            <EditorToolbar
+              sidebarOpen={sidebarOpen}
+              onToggleSidebar={() => setSidebarOpen((v) => !v)}
+              onQuickSwitch={() => setSearchMode("title")}
+              status={session.status}
+              onRetrySave={session.retrySave}
+              activeId={activeId}
+              collabStatus={activeFolder?.shared ? collab.status : "idle"}
+              collabRoomId={activeFolder?.shared ? folderRoomId : null}
+              collabRoomSource={activeFolder ? "folder" : null}
+              collabPeers={collab.peers}
+              collabUser={collab.user}
+              onCollabShare={handleCollabShare}
+              onCollabLeave={handleCollabLeave}
+              onCollabJoinById={handleCollabJoinById}
+              onCollabUpdateUser={collab.updateUser}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onNewNote={handleNewNote}
+              onFullSearch={() => setSearchMode("full")}
+              chatOpen={panel === "chat"}
+              onToggleChat={() => togglePanel("chat")}
+              reviewOpen={panel === "review"}
+              onToggleReview={() => togglePanel("review")}
+              historyOpen={panel === "history"}
+              onToggleHistory={() => togglePanel("history")}
+              onShareMeeting={canShareMeeting ? openMeetingShare : undefined}
+            />
+
+            <StorageProtectionOffer hasSaved={session.hasSaved} />
+
+            {noteBody}
+          </main>
+          {panel === "chat" && renderChat(closePanel)}
+          {panel === "review" && renderReview(closePanel)}
+          {panel === "history" && renderHistory(closePanel)}
+        </div>
+      ) : (
+        <WindowShell
+          layout={layout}
+          labels={windowLabels}
+          t={t}
+          menu={() => (
+            <WorkspaceMenu
+              layout={layout}
+              labels={windowLabels}
+              unprotected={storageProtection.isProtected === false}
+              onProtect={() => void handleProtectStorage()}
+              onOpenSettings={() => setSettingsOpen(true)}
+            />
+          )}
+          render={renderWindow}
+        />
+      )}
 
       <Toast toasts={toasts} onDismiss={dismissToast} />
 
@@ -1104,8 +1231,12 @@ export function App() {
           if (task.noteId && task.noteId !== activeId && notes.some((n) => n.id === task.noteId)) {
             handleSelectNote(task.noteId);
           }
-          if (task.kind === "review" || task.kind === "chat") setPanel(task.kind);
+          if (task.kind !== "review" && task.kind !== "chat") return;
+          if (narrow) setPanel(task.kind);
+          else layout.open(task.kind === "chat" ? "ai" : "review");
         }}
+        isShown={(task) => !narrow && task.noteId === activeId &&
+          ((task.kind === "chat" && isWindowVisible("ai")) || (task.kind === "review" && isWindowVisible("review")))}
       />
 
       <TranslateHoverLayer net={llmNet} language={language} />
@@ -1126,37 +1257,6 @@ export function App() {
 
       {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} />}
 
-      {panel === "chat" && (
-        <LlmChatPanel
-          net={llmNet}
-          noteId={activeId ?? undefined}
-          noteTitle={title}
-          noteText={content}
-          onClose={() => setPanel(null)}
-        />
-      )}
-
-      {panel === "review" && (
-        <ReviewPanel
-          net={llmNet}
-          noteId={activeId ?? undefined}
-          noteTitle={title}
-          noteText={content}
-          language={language}
-          onClose={() => setPanel(null)}
-        />
-      )}
-
-      {panel === "history" && (
-        <HistoryPanel
-          noteId={activeId}
-          status={session.status}
-          onClose={() => setPanel(null)}
-          onRestore={handleRestoreVersion}
-          onRestoreFailed={handleRestoreVersionFailed}
-        />
-      )}
-
       {settingsOpen && !onboardingOpen && (
         <SettingsModal
           key={settingsRevision}
@@ -1172,6 +1272,6 @@ export function App() {
           onCreateFirstNote={notes.length === 0 ? finishOnboardingWithFirstNote : undefined}
         />
       )}
-    </div>
+    </>
   );
 }

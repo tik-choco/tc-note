@@ -9,7 +9,7 @@ import type { NoteSelection } from "../hooks/useNoteSelection";
 import { Icon } from "./Icon";
 
 export function NoteList(props: {
-  /** Identifies this list among the sidebar's several (favorites, one per
+  /** Identifies this list among the sidebar's several (one per
    * folder, unfiled) so Shift+click measures its range within one of them —
    * see lib/noteSelection.ts. */
   listId: string;
@@ -23,7 +23,6 @@ export function NoteList(props: {
   selection: NoteSelection;
   onSelect: (id: string) => void;
   onDelete: (id: string, name: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) => void;
-  onToggleFavorite: (id: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) => void;
   onMoveFolder: (id: string, folderId: string | null) => void;
 }) {
   const {
@@ -36,7 +35,6 @@ export function NoteList(props: {
     selection,
     onSelect,
     onDelete,
-    onToggleFavorite,
     onMoveFolder,
   } = props;
   const t = useT();
@@ -65,7 +63,6 @@ export function NoteList(props: {
           t={t}
           onSelect={onSelect}
           onDelete={onDelete}
-          onToggleFavorite={onToggleFavorite}
           onMoveFolder={onMoveFolder}
         />
       ))}
@@ -89,7 +86,6 @@ function NoteRow(props: {
   t: (key: Parameters<ReturnType<typeof useT>>[0], params?: Record<string, string | number>) => string;
   onSelect: (id: string) => void;
   onDelete: (id: string, name: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) => void;
-  onToggleFavorite: (id: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) => void;
   onMoveFolder: (id: string, folderId: string | null) => void;
 }) {
   const {
@@ -105,7 +101,6 @@ function NoteRow(props: {
     t,
     onSelect,
     onDelete,
-    onToggleFavorite,
     onMoveFolder,
   } = props;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -191,15 +186,6 @@ function NoteRow(props: {
       onClick={handleRowClick}
       onContextMenu={handleContextMenu}
     >
-      <button
-        type="button"
-        class={`favorite-toggle${n.favorite ? " is-favorite" : ""}`}
-        onClick={(e) => onToggleFavorite(n.id, e)}
-        aria-label={t("noteList.favoriteToggle")}
-        title={t("noteList.favoriteToggle")}
-      >
-        <Icon name={n.favorite ? "star" : "star-outline"} size={15} />
-      </button>
       {/* A real button so notes open from the keyboard. It deliberately has no
           click handler of its own: Enter/Space on a button dispatches a click
           that bubbles to the row, so one handler covers both, and a mouse

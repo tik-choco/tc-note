@@ -1,21 +1,18 @@
-import type { JSX } from "preact";
-import type { NoteMeta } from "../lib/mistlib";
 import { formatShortcut } from "../lib/shortcuts";
 import type { CollabStatus, CollabUser, PeerInfo } from "../lib/collab";
 import type { RoomSource } from "../hooks/useCollab";
 import { useAppSettings, useT } from "../hooks/useAppSettings";
 import { CollabButton } from "./CollabButton";
 import { Icon } from "./Icon";
+import { saveStatus } from "./saveStatus";
 import { ToolbarMenu } from "./ToolbarMenu";
 
 export function EditorToolbar(props: {
   onQuickSwitch: () => void;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
-  activeMeta: NoteMeta | undefined;
   status: string;
   onRetrySave: () => void;
-  onToggleFavorite: (id: string, e: JSX.TargetedMouseEvent<HTMLButtonElement>) => void;
   activeId: string;
   collabStatus: CollabStatus;
   collabRoomId: string | null;
@@ -40,9 +37,7 @@ export function EditorToolbar(props: {
   const {
     sidebarOpen,
     onToggleSidebar,
-    activeMeta,
     status,
-    onToggleFavorite,
     activeId,
     collabStatus,
     collabRoomId,
@@ -64,26 +59,8 @@ export function EditorToolbar(props: {
   const t = useT();
   const { resolvedTheme, setTheme } = useAppSettings();
 
-  const isSaving = status === "saving" || status === "loading";
-  const isSaved = status === "saved";
-  const isSaveError = status.startsWith("save-error:");
-  const isError = isSaveError || status.startsWith("load-error:");
-
   const sidebarLabel = t(sidebarOpen ? "editorToolbar.toggleSidebar.hide" : "editorToolbar.toggleSidebar.show");
-
-  // The retry banner is deliberately plain-language; keep the underlying cause
-  // reachable (hover/long-press) so a failed save can be diagnosed and reported.
-  const errorDetail = isSaveError
-    ? t("editorToolbar.status.saveError", { detail: status.slice("save-error:".length) })
-    : undefined;
-  let displayStatus = "";
-  if (status === "saving") displayStatus = t("editorToolbar.status.saving");
-  else if (status === "loading") displayStatus = t("editorToolbar.status.loading");
-  else if (isSaveError) {
-    displayStatus = t("editorToolbar.status.saveRetryMessage");
-  } else if (status.startsWith("load-error:")) {
-    displayStatus = t("editorToolbar.status.loadError", { detail: status.slice("load-error:".length) });
-  }
+  const isSaveError = status.startsWith("save-error:");
 
   return (
     <div class={isSaveError ? "toolbar toolbar--save-error" : "toolbar"}>
@@ -131,33 +108,7 @@ export function EditorToolbar(props: {
         onJoinById={onCollabJoinById}
         onUpdateUser={onCollabUpdateUser}
       />
-      <button
-        type="button"
-        class={`icon-btn ${activeMeta?.favorite ? "icon-btn--active" : ""}`}
-        onClick={(e) => onToggleFavorite(activeId, e)}
-        aria-label={t("editorToolbar.favoriteToggle")}
-        title={t("editorToolbar.favoriteToggle")}
-      >
-        <Icon name={activeMeta?.favorite ? "star" : "star-outline"} />
-      </button>
-      <div class={isSaveError ? "toolbar-save-error" : undefined}>
-        {/* Single live region so screen readers announce save-state changes —
-            a nested role="alert" would double-announce the error. */}
-        <span role="status" aria-live="polite">
-          {isSaving && <span class="status">{displayStatus}</span>}
-          {isError && <span class="status status--error" title={errorDetail}>{displayStatus}</span>}
-          {isSaved && (
-            <span class="status status--ok" title={t("editorToolbar.status.saved")} aria-label={t("editorToolbar.status.saved")}>
-              <Icon name="check" size={15} />
-            </span>
-          )}
-        </span>
-        {isSaveError && (
-          <button type="button" onClick={props.onRetrySave}>
-            {t("editorToolbar.retrySave")}
-          </button>
-        )}
-      </div>
+      {saveStatus(t, status, props.onRetrySave)}
       <ToolbarMenu
         label={t("noteList.moreActions")}
         items={[

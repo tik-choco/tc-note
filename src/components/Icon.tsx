@@ -40,7 +40,13 @@ export type IconName =
   | "sun"
   | "moon"
   | "keyboard"
-  | "stop";
+  | "stop"
+  | "note"
+  | "sparkle"
+  | "gauge"
+  | "reset"
+  | "shield"
+  | "full-search";
 
 // 5-point star, precomputed for a 24x24 viewBox (outer radius 10, inner
 // radius ~3.8, centered at 12,12) rather than hand-guessed coordinates.
@@ -67,14 +73,7 @@ const PATHS: Record<IconName, JSX.Element> = {
     </>
   ),
   settings: (
-    <>
-      <line x1="4" y1="6" x2="20" y2="6" />
-      <circle cx="9" cy="6" r="2" fill="currentColor" stroke="none" />
-      <line x1="4" y1="12" x2="20" y2="12" />
-      <circle cx="15" cy="12" r="2" fill="currentColor" stroke="none" />
-      <line x1="4" y1="18" x2="20" y2="18" />
-      <circle cx="9" cy="18" r="2" fill="currentColor" stroke="none" />
-    </>
+    <path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM10.5 3h3l.5 2.6 1.6.9 2.5-.9 1.5 2.6-2 1.8v3.9l2 1.7-1.5 2.7-2.5-.9-1.6.9-.5 2.7h-3l-.5-2.7-1.6-.9-2.5.9-1.5-2.7 2-1.7v-3.9L4.4 8.2l1.5-2.6 2.5.9 1.6-.9z" />
   ),
   "smart-toy": (
     <>
@@ -260,6 +259,19 @@ const PATHS: Record<IconName, JSX.Element> = {
   // Filled rounded square — the "stop" control shown in place of send while
   // a chat reply is streaming, to cancel the queued/running AI task.
   stop: <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none" />,
+  note: <path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" />,
+  sparkle: <path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 17v4M17 19h4" />,
+  gauge: <path d="M4 18a8 8 0 1 1 16 0M12 17l4-5M3 18h2M19 18h2" />,
+  reset: <path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4" />,
+  shield: <path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM12 8v4M12 15.5v.5" />,
+  // Lines of text under a magnifier: search inside notes, not just titles.
+  "full-search": (
+    <>
+      <path d="M4 6h16M4 11h5M4 16h5" />
+      <circle cx="15" cy="14" r="3.6" />
+      <line x1="17.8" y1="16.8" x2="20.5" y2="19.5" />
+    </>
+  ),
 };
 
 export function Icon(props: { name: IconName; size?: number; class?: string }) {

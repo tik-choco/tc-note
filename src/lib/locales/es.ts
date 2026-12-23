@@ -507,4 +507,23 @@ export const es: Record<TranslationKey, Entry> = {
   "backup.invalidFile": "Formato de archivo no compatible",
   "backup.importing": "Importando...",
   // --- end backup ---
+
+  // --- window ---
+  "window.files": "Archivos",
+  "window.note": "Nota",
+  "window.ai": "IA",
+  "window.review": "Revisión",
+  "window.history": "Historial",
+  "window.move": (params) => `Mover ${params.name}`,
+  "window.maximize": "Maximizar",
+  "window.restore": "Restaurar tamaño",
+  "window.close": "Cerrar",
+  "window.divider": "Divisor",
+  "window.dropSwap": "Intercambiar",
+  "window.dropHere": "Colocar aquí",
+  "window.reset": "Restablecer diseño",
+  "window.moveBar": "Mover barra de menú",
+  "storageProtection.section": "Protección de datos",
+  "storageProtection.unprotected": "Notas locales sin proteger",
+  // --- end window ---
 };

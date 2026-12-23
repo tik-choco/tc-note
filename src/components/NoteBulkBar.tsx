@@ -9,18 +9,15 @@ const FOLDER_MENU_WIDTH = 200;
 // Appears at the foot of the sidebar once two or more notes are selected
 // (Shift/Ctrl+click in the note list) and carries the actions that only make
 // sense in bulk. Single-note actions stay where they already are — the row's
-// own star and kebab menu — so nothing moves for a user who never multi-selects.
+// own kebab menu — so nothing moves for a user who never multi-selects.
 export function NoteBulkBar(props: {
   count: number;
   folders: Folder[];
-  /** Every selected note is already a favorite, so the star action un-favorites. */
-  allFavorite: boolean;
   onMoveFolder: (folderId: string | null) => void;
-  onToggleFavorite: () => void;
   onDelete: () => void;
   onClear: () => void;
 }) {
-  const { count, folders, allFavorite, onMoveFolder, onToggleFavorite, onDelete, onClear } = props;
+  const { count, folders, onMoveFolder, onDelete, onClear } = props;
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ bottom: number; left: number } | null>(null);
@@ -54,8 +51,6 @@ export function NoteBulkBar(props: {
     setMenuOpen(false);
     onMoveFolder(folderId);
   }
-
-  const favoriteLabel = t(allFavorite ? "noteList.bulk.unfavorite" : "noteList.bulk.favorite");
 
   return (
     <div class="note-bulk-bar" ref={barRef}>
@@ -104,16 +99,6 @@ export function NoteBulkBar(props: {
           </div>
         )}
       </div>
-
-      <button
-        type="button"
-        class={`note-bulk-btn${allFavorite ? " is-favorite" : ""}`}
-        onClick={onToggleFavorite}
-        aria-label={favoriteLabel}
-        title={favoriteLabel}
-      >
-        <Icon name={allFavorite ? "star" : "star-outline"} size={16} />
-      </button>
 
       <button
         type="button"

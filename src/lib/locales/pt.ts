@@ -503,4 +503,23 @@ export const pt: Record<TranslationKey, Entry> = {
   "backup.invalidFile": "Formato de arquivo não compatível",
   "backup.importing": "Importando...",
   // --- end backup ---
+
+  // --- window ---
+  "window.files": "Arquivos",
+  "window.note": "Nota",
+  "window.ai": "IA",
+  "window.review": "Revisão",
+  "window.history": "Histórico",
+  "window.move": (params) => `Mover ${params.name}`,
+  "window.maximize": "Maximizar",
+  "window.restore": "Restaurar tamanho",
+  "window.close": "Fechar",
+  "window.divider": "Divisor",
+  "window.dropSwap": "Trocar",
+  "window.dropHere": "Colocar aqui",
+  "window.reset": "Redefinir layout",
+  "window.moveBar": "Mover barra de menu",
+  "storageProtection.section": "Proteção de dados",
+  "storageProtection.unprotected": "Notas locais sem proteção",
+  // --- end window ---
 };

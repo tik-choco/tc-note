@@ -494,4 +494,23 @@ export const zh: Record<TranslationKey, Entry> = {
   "backup.invalidFile": "不支持的文件格式",
   "backup.importing": "正在导入...",
   // --- end backup ---
+
+  // --- window ---
+  "window.files": "文件",
+  "window.note": "正文",
+  "window.ai": "AI",
+  "window.review": "评审",
+  "window.history": "历史",
+  "window.move": (params) => `移动${params.name}`,
+  "window.maximize": "最大化",
+  "window.restore": "还原大小",
+  "window.close": "关闭",
+  "window.divider": "分隔线",
+  "window.dropSwap": "交换",
+  "window.dropHere": "放在这里",
+  "window.reset": "重置布局",
+  "window.moveBar": "移动菜单栏",
+  "storageProtection.section": "数据保护",
+  "storageProtection.unprotected": "本地笔记未受保护",
+  // --- end window ---
 };

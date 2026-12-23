@@ -218,10 +218,21 @@
   min-width: 0;
 }
 
+/* Holds the scrolling note and, fixed over it, the outline. */
+.note-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
 /* ---------- shared icon button (used in sidebar + toolbar) ---------- */
 
 .icon-btn {
   width: 36px;
+  padding: 0;
   height: 36px;
   flex-shrink: 0;
   display: flex;

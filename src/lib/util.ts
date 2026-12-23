@@ -24,7 +24,7 @@ export function isImeComposing(e: Pick<KeyboardEvent, "isComposing" | "keyCode">
 // Where Ctrl+A, Delete, copy and paste belong to the control under the cursor
 // rather than to the note's block selection.
 const OUTSIDE_NOTE_BODY =
-  "input, textarea, select, [contenteditable], [role=dialog], [role=menu], .llm-chat-panel, .review-panel, .history-panel";
+  "input, textarea, select, [contenteditable], [role=dialog], [role=menu], .llm-chat-panel, .review-panel, .history-panel, .win-bar";
 
 export function isOutsideNoteBody(target: EventTarget | null): boolean {
   const element = target as { closest?: (selector: string) => unknown } | null;
