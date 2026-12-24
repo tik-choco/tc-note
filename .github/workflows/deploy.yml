@@ -5,8 +5,6 @@ on:
     branches:
       - main
   workflow_dispatch:
-  schedule:
-    - cron: '0 3 * * *'
 
 concurrency:
   group: pages
@@ -37,20 +35,22 @@ jobs:
           check-latest: true
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      # Ship exactly the MistLib engine and wrapper pinned in package-lock.json,
+      # so the same commit always builds with the pair that was tested. Do not
+      # reinstall `latest` here: it can trail the pins (which once broke note
+      # saving on the public site) or bring in an untested pair. To update, land
+      # a package-lock.json change on develop (see .github/dependabot.yml).
+      - name: Install reviewed locked dependencies
+        run: npm ci --strict-peer-deps
 
-      # Ship the newest mistlib engine and wrapper without changing package
-      # files, but never older than the pins in package-lock.json: npm's
-      # `latest` can trail the pinned pre-releases, and installing it then
-      # downgraded the engine to one that rejected our signaling config, so
-      # every note save on the public site failed. The type-check in the build
-      # step still gates deployment on API breaks.
-      - name: Install latest mistlib (never downgrade)
-        run: node scripts/install-latest-mistlib.mjs
+      - name: Verify installed MistLib pair
+        run: npm ls @tik-choco/mistlib @tik-choco/mistlib-web
+
+      - name: Test
+        run: npm run test
 
       - name: Build
-        run: npx tsc -b && npx vite build
+        run: npm run build
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

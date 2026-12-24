@@ -1,0 +1,48 @@
+name: CI
+
+# Gate for dependency updates: MistLib and related packages change only through
+# a package-lock.json update (see .github/dependabot.yml) that passes here.
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          check-latest: true
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --strict-peer-deps
+
+      # Fails if the engine is not the exact version the wrapper requires.
+      - name: Verify installed MistLib pair
+        run: npm ls @tik-choco/mistlib @tik-choco/mistlib-web
+
+      - name: Test
+        run: npm run test
+
+      - name: Build
+        run: npm run build
