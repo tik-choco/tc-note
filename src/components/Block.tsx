@@ -28,6 +28,8 @@ const md = new Marked(
       return hljs.highlightAuto(code).value;
     },
   }),
+  // A newline in the source is a line break on screen, as it is in the editor.
+  { breaks: true },
 ).use(markedKatex({ throwOnError: false }));
 
 // Set by renderBlockHtml just before each md.parse() call, so the bibtexRef
