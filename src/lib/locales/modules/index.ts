@@ -3,6 +3,7 @@ import { calendarStrings } from "./calendar";
 import { filesStrings } from "./files";
 import { panesStrings } from "./panes";
 import { pdfStrings } from "./pdf";
+import { recoveryStrings } from "./recovery";
 import { relatedStrings } from "./related";
 import { scoreStrings } from "./score";
 import { shareStrings } from "./share";
@@ -14,6 +15,7 @@ export const moduleStrings = {
   ...shareStrings,
   ...calendarStrings,
   ...relatedStrings,
+  ...recoveryStrings,
   ...scoreStrings,
   ...pdfStrings,
   ...studyStrings,

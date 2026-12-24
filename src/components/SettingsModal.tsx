@@ -10,7 +10,7 @@ import { AgentToolsSettingsPlaceholder } from "./AgentToolsSettings";
 import { hasPendingVaultLink } from "../lib/vault/link";
 import { Icon } from "./Icon";
 
-export type SettingsTab = "display" | "connection" | "tasks" | "sharing";
+export type SettingsTab = "display" | "connection" | "tasks" | "sharing" | "protection";
 export type SettingsModalProps = {
   localSettings: LlmSettingsLocalAdapter;
   showToast: (message: string) => void;
@@ -27,7 +27,7 @@ export function SettingsModal(props: SettingsModalProps) {
   const locale = aiSettingsLocale(language);
   const copy = aiSettingsMessages[locale];
   // A vault link opened from outside is confirmed under data protection.
-  const [tab, setTab] = useState<Tab>(() => (hasPendingVaultLink() ? "protection" : props.initialTab === "display" ? "general" : "ai"));
+  const [tab, setTab] = useState<Tab>(() => (hasPendingVaultLink() || props.initialTab === "protection" ? "protection" : props.initialTab === "display" ? "general" : "ai"));
   const modalRef = useModalA11y(props.onClose, {
     initialFocus: () => document.querySelector<HTMLButtonElement>(".settings-tabs [aria-selected=true]"),
     portalSelector: ".mistai-surface:not(.mistai-settings):not([inert])",
@@ -57,7 +57,7 @@ export function SettingsModal(props: SettingsModalProps) {
               { id: "embedding", label: copy.embeddingLabel, tip: copy.embeddingTip, reasoning: true },
             ]}
             localSettings={props.localSettings} locale={locale}
-            initialTab={props.initialTab === "display" ? "connection" : props.initialTab}
+            initialTab={props.initialTab === "display" || props.initialTab === "protection" ? "connection" : props.initialTab}
           />}
         </div>
       </div>

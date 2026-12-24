@@ -29,6 +29,13 @@ function updateLinks(id: string, oldTitle: string, newTitle: string): Promise<vo
   return update;
 }
 
+/** A listed note whose body could not be loaded. */
+export interface NoteLoadFailureInfo {
+  id: string;
+  title: string;
+  detail: string;
+}
+
 /** Whether the title merely repeats the first line, and so should follow it.
  * Daily and weekly notes are found by their date, which must stay put. */
 function isAutoTitle(id: string, title: string, markdown: string): boolean {
@@ -60,6 +67,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
   // "save-error:<detail>"/"load-error:<detail>". EditorToolbar maps this to a
   // translated string at render time.
   const [status, setStatus] = useState<string>("");
+  const [loadFailure, setLoadFailure] = useState<NoteLoadFailureInfo | null>(null);
   const [hasSaved, setHasSaved] = useState(false);
   const saveQueue = useRef(Promise.resolve(true));
   const navigation = useRef(0);
@@ -228,6 +236,7 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
   }, [activeId, title, content]);
 
   function switchTo(id: string, initialTitle: string, initialContent: string) {
+    setLoadFailure(null);
     window.clearTimeout(saveTimerRef.current);
 
     setActiveId(id);
@@ -242,6 +251,8 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
     const request = ++navigation.current;
     if (id === currentRef.current.activeId) return true;
     if (!await flushSave(currentRef.current.activeId) || request !== navigation.current) return false;
+    // Kept while the same note is retried, so its explanation doesn't flicker.
+    setLoadFailure((failure) => (failure?.id === id ? failure : null));
     setStatus("loading");
     try {
       let meta: NoteMeta | undefined;
@@ -263,9 +274,20 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
       setStatus("");
       return true;
     } catch (err) {
-      if (request === navigation.current) setStatus(`load-error:${String(err)}`);
+      if (request === navigation.current) {
+        const detail = String(err);
+        setStatus(`load-error:${detail}`);
+        const listed = listNotes().find((note) => note.id === id);
+        setLoadFailure(listed ? { id, title: listed.title, detail } : null);
+      }
       return false;
     }
+  }
+
+  function closeLoadFailure() {
+    navigation.current++;
+    setLoadFailure(null);
+    setStatus((current) => (current === "loading" || current.startsWith("load-error:") ? "" : current));
   }
 
   async function selectNote(id: string) {
@@ -318,6 +340,8 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
     setActiveBlockIndex,
     status,
     retrySave,
+    loadFailure,
+    closeLoadFailure,
     /** Saves whatever is pending; resolves false when that failed. */
     flush: () => flushSave(currentRef.current.activeId),
     hasSaved,

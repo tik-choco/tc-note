@@ -91,7 +91,7 @@ export function AppSettingsPanel({
   async function handleExport() {
     setExporting(true);
     try {
-      const backup = await buildBackup();
+      const { backup, notesMissing } = await buildBackup();
       const json = JSON.stringify(backup, null, 2);
       const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
       try {
@@ -104,7 +104,10 @@ export function AppSettingsPanel({
       } finally {
         URL.revokeObjectURL(url);
       }
-      showToast(t("backup.exported", { count: backup.notes.length }));
+      const count = backup.notes.length;
+      showToast(notesMissing > 0
+        ? t("recovery.exportedPartly", { count, missing: notesMissing })
+        : t("backup.exported", { count }));
     } catch (error) {
       console.error("backup export failed", error);
       showToast(t("backup.exportFailed"));

@@ -68,6 +68,19 @@ function folderRevision(folder: Folder, baseline: number, legacy: boolean): Vaul
     updatedAt: folder.updatedAt ?? baseline };
 }
 
+/** How long to wait for a stored body whose content the checkpoint also holds. */
+const BODY_WAIT_MS = 3000;
+/** The wait once a body has proved missing: the others were probably lost with it. */
+const BODY_RETRY_WAIT_MS = 250;
+
+class BodyUnavailable extends Error {}
+
+/** The checkpoint's copy of a note, unless this device holds a later revision. */
+function checkpointCopy(meta: NoteMeta, versions: StoredVersion[], remote: VaultState | undefined): VaultNote | undefined {
+  const revision = Math.max(meta.updatedAt, ...versions.map(version => version?.at));
+  return remote?.notes.find(note => note.id === meta.id && note.folderId === (meta.folderId ?? null) && note.updatedAt >= revision);
+}
+
 export async function readVaultNote(meta: NoteMeta, versions: StoredVersion[], read: (cid: string) => Promise<string>): Promise<VaultNote> {
   const history: VaultVersion[] = [];
   for (const version of versions) {
@@ -78,6 +91,21 @@ export async function readVaultNote(meta: NoteMeta, versions: StoredVersion[], r
     folderId: meta.folderId ?? null, favorite: meta.favorite ?? false,
     ...(meta.membershipAt !== undefined && { membershipAt: meta.membershipAt }),
     updatedAt: Math.max(timestamp(meta.updatedAt), ...history.map(version => version.at)), history, encoding: "parts-v1" };
+}
+
+/** Reads a body, giving up when it is missing: mistlib may ask connected peers for long. */
+async function storedBody(cid: string, wait: number): Promise<Uint8Array> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      storage_get(cid),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Timed out")), wait); }),
+    ]);
+  } catch (error) {
+    throw new BodyUnavailable(String(error));
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function capture(schema: VaultState["schema"], room?: string, recovery: string[] = [], removed?: Folder, publish = false, remote?: VaultState): Promise<Captured> {
@@ -133,10 +161,11 @@ async function capture(schema: VaultState["schema"], room?: string, recovery: st
     const notes: VaultNote[] = [];
     let nodeReady = false;
     let contentSize = 0;
+    let bodyWait = BODY_WAIT_MS;
     let versionCount = 0;
     const content = new Map<string, string>();
     const extracted = new Map<string, string>();
-    const read = async (cid: string): Promise<string> => {
+    const read = async (cid: string, wait?: number): Promise<string> => {
       const cached = extracted.get(cid);
       if (cached !== undefined) {
         contentSize += cached.length;
@@ -144,7 +173,7 @@ async function capture(schema: VaultState["schema"], room?: string, recovery: st
         return cached;
       }
       if (!nodeReady) { await ensureMistNode(); nodeReady = true; }
-      const bytes = await storage_get(cid);
+      const bytes = wait === undefined ? await storage_get(cid) : await storedBody(cid, wait);
       const text = new TextDecoder().decode(bytes);
       const compact = await extractParts(text);
       if (compact.length > MAX_TEXT) throw new Error("Note is too large");
@@ -158,7 +187,17 @@ async function capture(schema: VaultState["schema"], room?: string, recovery: st
       if (!Array.isArray(versions) || versions.length > 100) throw new Error("Invalid note history");
       versionCount += versions.length;
       if (versionCount > MAX_VERSIONS) throw new Error("Too many note versions");
-      const note = await readVaultNote(meta, versions, read);
+      // Bodies can be lost while the index survives. Restoring must still work
+      // then, so a body the checkpoint also holds is taken from there. Without
+      // such a copy this fails: saving would drop the note from the backup.
+      const copy = checkpointCopy(meta, versions, remote);
+      const sizeBefore = contentSize;
+      const note = await readVaultNote(meta, versions, cid => read(cid, copy && bodyWait)).catch((error: unknown) => {
+        if (!copy || !(error instanceof BodyUnavailable)) throw error;
+        contentSize = sizeBefore;
+        bodyWait = BODY_RETRY_WAIT_MS;
+        return copy;
+      });
       notes.push(!scoped && !legacy && note.folderId === null && meta.unfiledByFolderDeletion
         ? { ...note, unfiledByFolderDeletion: meta.unfiledByFolderDeletion } : note);
     };
@@ -307,11 +346,11 @@ export async function materializeNote(note: VaultNote, put: (name: string, markd
 }
 
 async function applyState(incoming: VaultState, pendingKey: string, room?: string, expected?: Revisions,
-  staged?: PendingApply, deferMoves?: (moves: Map<string, string>) => void, deletion?: DeletedScope): Promise<PendingApply | null> {
+  staged?: PendingApply, deferMoves?: (moves: Map<string, string>) => void, deletion?: DeletedScope, remote?: VaultState): Promise<PendingApply | null> {
   const archivedRoot = room ? retiredFolders().get(room)?.folder : undefined;
   const removed: Folder | undefined = deletion && { name: "", parentId: null, ...archivedRoot,
     id: deletion.id, roomId: deletion.roomId, updatedAt: deletion.at };
-  const current = await capture(incoming.schema, room, incoming.migrationFolders, removed);
+  const current = await capture(incoming.schema, room, incoming.migrationFolders, removed, false, remote);
   expected ??= revisions(current);
   const source = room ? current.folders.find(folder => folder.roomId === room) ?? removed : undefined;
   if (source && !source.awaitingRoot) incoming = rebaseScope(incoming, source.id);
@@ -744,8 +783,8 @@ function createAdapter(room?: string) {
   const applyPending = async (key: string) => {
     if (!pending) return;
     const migrating = !room && pending.value.notes.some(note => note.folderId);
-    const staged = pendingState(pending, await capture(pending.value.schema, room));
-    pending = await applyState(staged, key, room, pending.expected);
+    const staged = pendingState(pending, await capture(pending.value.schema, room, [], undefined, false, lastRemote));
+    pending = await applyState(staged, key, room, pending.expected, undefined, undefined, undefined, lastRemote);
     if (migrating && !pending?.value.notes.some(note => note.folderId)) {
       for (const onChange of migrationListeners) onChange();
     }
@@ -864,7 +903,7 @@ function createAdapter(room?: string) {
         const key = await load();
         if (!deletion) await applyPending(key);
         pending = await applyState(incoming, key, room, captures.get(value), pending ?? undefined,
-          moves => { deferredMoves = moves; }, deletion);
+          moves => { deferredMoves = moves; }, deletion, lastRemote);
         if (deferredMoves.size) {
           // Keep the remote head authoritative until the source confirms
           // departure. Saving a partial destination could lose the move.

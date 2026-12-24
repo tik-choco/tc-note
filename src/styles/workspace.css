@@ -221,8 +221,9 @@
   text-overflow: ellipsis;
 }
 
-/* A failed save is not a detail: it gets the full width above the note. */
-.note-head:has(.toolbar-save-error) {
+/* A failed save or load is not a detail: it gets the full width above the note. */
+.note-head:has(.toolbar-save-error),
+.note-head:has(+ .note-load-failure) {
   position: relative;
   top: 0;
   left: 0;

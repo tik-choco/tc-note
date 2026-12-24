@@ -26,6 +26,7 @@ import { useAppSettings, useT } from "../hooks/useAppSettings";
 import { useNoteSession } from "../hooks/useNoteSession";
 import { BlockEditor } from "./BlockEditor";
 import { IconPicker } from "./IconPicker";
+import { NoteLoadFailure } from "./NoteLoadFailure";
 import { NoteWorkspace } from "./NoteWorkspace";
 
 /** What the rest of the app shows about the note open in a pane. */
@@ -70,6 +71,7 @@ export function NotePane(props: {
   onHandle: (id: NotePaneId, handle: NotePaneHandle | null) => void;
   onOpenWikiLink: (target: string, folderId: string | null) => void;
   onOpenShortcuts: () => void;
+  onOpenSettings: () => void;
   onCreateFirstNote?: () => void;
   onImportMarkdown: () => void;
   showToast: (text: string, undo?: () => void) => void;
@@ -429,14 +431,16 @@ export function NotePane(props: {
   // --- what the app sees of this pane --------------------------------------
   const state: NotePaneState = {
     ref: file ? fileRef(file.id) : activeId,
-    noteId: activeId, title, content, status: session.status, hasSaved: session.hasSaved,
+    noteId: activeId, title, content,
+    // The explanation above the note already says why it did not load.
+    status: session.loadFailure && session.status.startsWith("load-error:") ? "" : session.status, hasSaved: session.hasSaved,
     collab: { status: collab.status, peers: collab.peers, user: collab.user },
   };
   const { onState, onHandle } = props;
   useEffect(() => {
     if (!restoring) onState(paneId, state);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restoring, state.ref, activeId, title, content, session.status, session.hasSaved, collab.status, collab.peers, collab.user]);
+  }, [restoring, state.ref, activeId, title, content, state.status, session.hasSaved, collab.status, collab.peers, collab.user]);
 
   // The handle outlives renders, so it reaches the session through a ref.
   const live = useRef({ session, collab, blockCount: 0, highlight });
@@ -500,6 +504,16 @@ export function NotePane(props: {
     <div class={`note-pane${file ? " note-pane--file" : ""}`} ref={rootRef}>
       <div class="note-pane-doc" hidden={!!file}>
         {props.renderHead(state)}
+        {session.loadFailure && (
+          <NoteLoadFailure
+            failure={session.loadFailure}
+            retrying={session.status === "loading"}
+            onRetry={() => void session.selectNote(session.loadFailure!.id)}
+            onOpenSettings={props.onOpenSettings}
+            onClose={session.closeLoadFailure}
+            t={t}
+          />
+        )}
         <NoteWorkspace
           docked={props.docked}
           notes={notes}

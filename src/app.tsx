@@ -73,7 +73,7 @@ import { SharePopover } from "./components/SharePopover";
 import { SimilarNotes } from "./components/SimilarNotes";
 import { MeetingShareDialog } from "./components/MeetingShareDialog";
 import { Toast } from "./components/Toast";
-import { SettingsModal } from "./components/SettingsModal";
+import { SettingsModal, type SettingsTab } from "./components/SettingsModal";
 import { LlmChatPanel } from "./components/LlmChatPanel";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { WindowShell } from "./components/WindowShell";
@@ -331,6 +331,7 @@ export function App() {
   }), []);
   const llmSettings = useLlmSettings();
   const [settingsOpen, setSettingsOpen] = useState(hasPendingVaultLink);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>();
   const [settingsRevision, setSettingsRevision] = useState(0);
   // The chat, review, and history panels share the right-edge slot, so only
   // one can be open at a time.
@@ -1037,6 +1038,10 @@ export function App() {
           onHandle={handlePaneHandle}
           onOpenWikiLink={handleOpenWikiLink}
           onOpenShortcuts={() => setShortcutsOpen(true)}
+          onOpenSettings={() => {
+            setSettingsTab("protection");
+            setSettingsOpen(true);
+          }}
           onCreateFirstNote={onboardingOpen ? undefined : handleNewNote}
           onImportMarkdown={() => firstNoteImportRef.current?.click()}
           showToast={showToast}
@@ -1373,7 +1378,11 @@ export function App() {
           key={settingsRevision}
           localSettings={llmSettings.localAdapter}
           showToast={showToast}
-          onClose={() => setSettingsOpen(false)}
+          initialTab={settingsTab}
+          onClose={() => {
+            setSettingsOpen(false);
+            setSettingsTab(undefined);
+          }}
         />
       )}
 

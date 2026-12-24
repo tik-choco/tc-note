@@ -221,6 +221,50 @@ describe("vault adapter", () => {
     await expect(adapter.snapshot()).rejects.toThrow("Missing blob");
   });
 
+  it("restores bodies lost on this device from a checkpoint of the same revision", async () => {
+    const source = createVaultAdapter();
+    const image = `![image](data:image/png;base64,${"YQ==".repeat(5000)})`;
+    await saveNote("n", "Title", "dummy body");
+    await saveNote("image", "Image", image);
+    const checkpoint = JSON.parse(JSON.stringify(await source.snapshot()));
+    const [part] = source.parts!.list(checkpoint);
+    const bytes = await source.parts!.read(part.id);
+    blobs.values.clear();
+
+    // The same order as a restore in mistvault.
+    const adapter = createVaultAdapter();
+    const remote = adapter.parse(checkpoint);
+    await adapter.apply(adapter.merge(await adapter.snapshot(), remote));
+    expect(await loadNote("n")).toBe("dummy body");
+    expect(await adapter.snapshot()).toEqual(checkpoint);
+    await adapter.parts!.write(part.id, bytes!);
+    expect(await loadNote("image")).toBe(image);
+    expect(await adapter.snapshot()).toEqual(checkpoint);
+    expect(listNotes()).toHaveLength(2);
+  });
+
+  it("does not wait for peers to send a lost body the checkpoint holds", async () => {
+    await saveNote("n", "Title", "dummy body");
+    const checkpoint = await createVaultAdapter().snapshot();
+    blobs.get.mockImplementation(() => new Promise(() => {}));
+    const adapter = createVaultAdapter();
+    adapter.parse(checkpoint);
+    const snapshot = adapter.snapshot();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await snapshot).toEqual(checkpoint);
+  });
+
+  it("does not replace a lost newer body with an older checkpoint", async () => {
+    await saveNote("n", "Title", "older");
+    const checkpoint = await createVaultAdapter().snapshot();
+    vi.setSystemTime(now + 1000);
+    await saveNote("n", "Title", "newer");
+    blobs.values.clear();
+    const adapter = createVaultAdapter();
+    adapter.parse(checkpoint);
+    await expect(adapter.snapshot()).rejects.toThrow("Missing blob");
+  });
+
   it("includes folder sharing identifiers and display settings while excluding credentials", async () => {
     const adapter = createVaultAdapter();
     storage.setItem("tc-vault:settings-v1", JSON.stringify({ code: "private-vault-code" }));

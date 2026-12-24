@@ -408,8 +408,9 @@ describe("buildBackup", () => {
     loadNote.mockImplementation(async (id: string) => id === "n1" ? "See [[Two|the second note]]." : `body of ${id}`);
     listFolders.mockReturnValue([folder("f1", "Work", null)]);
 
-    const backup = await buildBackup();
+    const { backup, notesMissing } = await buildBackup();
 
+    expect(notesMissing).toBe(0);
     expect(backup.schema).toBe(BACKUP_SCHEMA);
     expect(backup.version).toBe(BACKUP_VERSION);
     expect(typeof backup.exportedAt).toBe("string");
@@ -428,9 +429,26 @@ describe("buildBackup", () => {
   it("produces an empty-but-valid backup when there are no notes/folders", async () => {
     listNotes.mockReturnValue([]);
     listFolders.mockReturnValue([]);
-    const backup = await buildBackup();
+    const { backup } = await buildBackup();
     expect(backup.notes).toEqual([]);
     expect(backup.folders).toEqual([]);
+  });
+
+  it("saves the readable notes and counts the ones whose body is lost", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    listNotes.mockReturnValue([noteMeta("lost"), noteMeta("kept")]);
+    listFolders.mockReturnValue([]);
+    loadNote.mockImplementation(async (id: string) => {
+      if (id === "lost") throw new Error("No reachable peers");
+      return "dummy body";
+    });
+
+    const { backup, notesMissing } = await buildBackup();
+    expect(notesMissing).toBe(1);
+    expect(backup.notes.map(({ id, markdown }) => [id, markdown])).toEqual([["kept", "dummy body"]]);
+
+    listNotes.mockReturnValue([noteMeta("lost")]);
+    await expect(buildBackup()).rejects.toThrow();
   });
 });
 

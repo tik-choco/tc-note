@@ -171,6 +171,36 @@ it("retries the active note immediately using the latest edits", async () => {
   expect(persistence.saveNote).toHaveBeenCalledTimes(2);
 });
 
+it("explains a note whose body cannot be loaded and opens it on a later retry", async () => {
+  persistence.loadNote.mockRejectedValue(new Error("No reachable peers"));
+  const failed = await openNote();
+  expect(failed.activeId).not.toBe("n");
+  expect(failed.loadFailure).toEqual({ id: "n", title: "Title", detail: "Error: No reachable peers" });
+
+  const retry = failed.openNote("n");
+  await settle();
+  expect(renderSession().loadFailure?.id).toBe("n");
+  expect(await retry).toBe(false);
+
+  persistence.loadNote.mockResolvedValue("old body");
+  expect(await renderSession().openNote("n")).toBe(true);
+  const opened = renderSession();
+  expect(opened).toMatchObject({ activeId: "n", content: "old body", loadFailure: null, status: "" });
+  expect(persistence.saveNote).not.toHaveBeenCalled();
+});
+
+it("drops the load failure when it is closed or another note is started", async () => {
+  persistence.loadNote.mockRejectedValue(new Error("No reachable peers"));
+  (await openNote()).closeLoadFailure();
+  expect(renderSession()).toMatchObject({ loadFailure: null, status: "" });
+
+  await renderSession().openNote("n");
+  expect(renderSession().loadFailure).not.toBeNull();
+  vi.stubGlobal("requestAnimationFrame", vi.fn());
+  await renderSession().startNewNote();
+  expect(renderSession().loadFailure).toBeNull();
+});
+
 describe("note session refresh", () => {
   it("refreshes a clean open note after a vault restore without autosaving it", async () => {
     await openNote();

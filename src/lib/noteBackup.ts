@@ -68,10 +68,21 @@ export interface NoteBackup {
 // self-contained snapshot. Sequential awaits (not Promise.all) to avoid
 // hammering mistNode with a burst of concurrent storage_get calls on a
 // large note collection.
-export async function buildBackup(): Promise<NoteBackup> {
+//
+// A note whose body cannot be read is left out and counted, so one lost body
+// does not keep every other note from being saved.
+export async function buildBackup(): Promise<{ backup: NoteBackup; notesMissing: number }> {
   const notes: BackupNote[] = [];
+  let notesMissing = 0;
   for (const meta of listNotes()) {
-    const markdown = await loadNote(meta.id);
+    let markdown: string;
+    try {
+      markdown = await loadNote(meta.id);
+    } catch (error) {
+      console.warn(`noteBackup: could not read note "${meta.id}"`, error);
+      notesMissing++;
+      continue;
+    }
     notes.push({
       id: meta.id,
       title: meta.title,
@@ -82,6 +93,8 @@ export async function buildBackup(): Promise<NoteBackup> {
     });
   }
 
+  if (notes.length === 0 && notesMissing > 0) throw new Error("No note body could be read");
+
   const folders: BackupFolder[] = listFolders().map((f) => ({
     id: f.id,
     name: f.name,
@@ -89,11 +102,8 @@ export async function buildBackup(): Promise<NoteBackup> {
   }));
 
   return {
-    schema: BACKUP_SCHEMA,
-    version: BACKUP_VERSION,
-    exportedAt: new Date().toISOString(),
-    folders,
-    notes,
+    backup: { schema: BACKUP_SCHEMA, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), folders, notes },
+    notesMissing,
   };
 }
 
