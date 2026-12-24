@@ -48,6 +48,29 @@ class CheckboxWidget extends WidgetType {
   }
 }
 
+// Shows an image in place while its block is edited. Without it the URL is
+// concealed, the picture disappears and everything below jumps up.
+class ImageWidget extends WidgetType {
+  readonly src: string;
+  readonly alt: string;
+  constructor(src: string, alt: string) {
+    super();
+    this.src = src;
+    this.alt = alt;
+  }
+  eq(other: ImageWidget): boolean {
+    return other.src === this.src && other.alt === this.alt;
+  }
+  toDOM(view: EditorView): HTMLElement {
+    const img = document.createElement("img");
+    img.className = "cm-lp-image";
+    img.src = this.src;
+    img.alt = this.alt;
+    img.onload = () => view.requestMeasure();
+    return img;
+  }
+}
+
 // Collapses a range to nothing (hides the marker).
 const hide = Decoration.replace({});
 // Replaces a "-"/"*"/"+" list marker with a real bullet glyph.
@@ -97,6 +120,29 @@ function buildDecorations(view: EditorView): Built {
         return;
       }
 
+      // Fenced code: the fence lines take the place of the <pre> box's top and
+      // bottom padding, so the code itself sits where it does when rendered.
+      if (name === "FencedCode") {
+        const first = doc.lineAt(node.from).number;
+        const last = doc.lineAt(node.to).number;
+        const closed = last > first && /^\s*(```|~~~)/.test(doc.line(last).text);
+        for (let n = first; n <= last; n += 1) {
+          const edge = n === first ? " cm-lp-fence cm-lp-fence-open" : closed && n === last ? " cm-lp-fence cm-lp-fence-close" : "";
+          decos.push(Decoration.line({ class: `cm-lp-pre${edge}` }).range(doc.line(n).from));
+        }
+        return;
+      }
+      if (name === "CodeMark" && node.node.parent?.name === "FencedCode") return;
+
+      if (name === "Image") {
+        const url = node.node.getChild("URL");
+        if (url) {
+          const alt = /^!\[([^\]]*)\]/.exec(doc.sliceString(node.from, node.to))?.[1] ?? "";
+          conceal(Decoration.replace({ widget: new ImageWidget(doc.sliceString(url.from, url.to), alt) }), node.from, node.to);
+          return false;
+        }
+      }
+
       // Inline emphasis / code / strike / link: style the content span.
       const contentClass = CONTENT_CLASS[name];
       if (contentClass) {
@@ -124,21 +170,38 @@ function buildDecorations(view: EditorView): Built {
         return;
       }
 
-      // Unordered list markers become a bullet glyph; ordered lists ("1.") stay
-      // raw so the numbering reads correctly.
+      // List items are indented like the rendered <ul>/<ol>: the marker hangs
+      // in a fixed-width column and the source indentation is hidden.
       if (name === "ListMark") {
         const text = doc.sliceString(node.from, node.to);
-        if (text === "-" || text === "*" || text === "+") {
-          const line = doc.lineAt(node.from);
-          if (/^\s*[-*+]\s+\[[ xX]\]/.test(line.text)) {
-            // Task item: hide the bullet marker and its space entirely — the
-            // TaskMarker below stands in for it as a checkbox.
-            let to = node.to;
-            if (doc.sliceString(to, to + 1) === " ") to += 1;
-            conceal(hide, node.from, to);
-          } else {
-            conceal(bullet, node.from, node.to);
-          }
+        const line = doc.lineAt(node.from);
+        let depth = 0;
+        for (let p = node.node.parent; p; p = p.parent) {
+          if (p.name === "BulletList" || p.name === "OrderedList") depth += 1;
+        }
+        const isTask = /^\s*[-*+]\s+\[[ xX]\]/.test(line.text);
+        let to = node.to;
+        if (doc.sliceString(to, to + 1) === " ") to += 1;
+        // Lists inside a quote keep their source layout.
+        if (/^\s*$/.test(doc.sliceString(line.from, node.from))) {
+          if (node.from > line.from) conceal(hide, line.from, node.from);
+          decos.push(
+            Decoration.line({
+              class: `cm-lp-li${isTask ? " cm-lp-li-task" : ""}${
+                // Rendered lists only space siblings, not a parent and its first child.
+                node.node.parent?.prevSibling?.name === "ListItem" ? " cm-lp-li-gap" : ""
+              }`,
+              attributes: { style: `--lp-depth:${depth}` },
+            }).range(line.from),
+          );
+        }
+        if (isTask) {
+          // The TaskMarker below stands in for the bullet as a checkbox.
+          conceal(hide, node.from, to);
+        } else if (text === "-" || text === "*" || text === "+") {
+          conceal(bullet, node.from, to);
+        } else {
+          decos.push(Decoration.mark({ class: "cm-lp-num" }).range(node.from, to));
         }
         return;
       }

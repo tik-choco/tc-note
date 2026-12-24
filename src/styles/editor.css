@@ -139,13 +139,39 @@
   text-decoration: underline;
 }
 .cm-lp-bullet {
+  display: inline-block;
+  width: 1.4em;
+  text-indent: 0;
+  padding-left: 0.3em;
+  box-sizing: border-box;
   color: var(--text);
+}
+.cm-lp-num {
+  display: inline-block;
+  min-width: 1.4em;
+  text-indent: 0;
+  white-space: pre;
+}
+/* Same column as the rendered list: 1.4em per level, wrapped lines aligned. */
+.block-cm .cm-line.cm-lp-li {
+  padding-left: calc(var(--lp-depth) * 1.4em);
+  text-indent: -1.4em;
+}
+.block-cm .cm-line.cm-lp-li-task {
+  padding-left: calc(var(--lp-depth) * 1.4em - 1.2em);
+  text-indent: 0;
+}
+.block-cm .cm-line.cm-lp-li-gap {
+  padding-top: 0.2em;
+}
+.cm-lp-image {
+  max-width: 100%;
+  border-radius: var(--radius-md);
 }
 /* Task checkbox rendered in place of "[ ]" / "[x]" — matches the rendered view
    (markdown.css) so nothing shifts when entering/leaving edit mode. */
 .cm-lp-task {
-  margin: 0 6px 0 0;
-  vertical-align: middle;
+  margin: 0 6px 0 4px;
   accent-color: var(--accent);
   cursor: pointer;
 }
@@ -179,12 +205,50 @@
   color: var(--text);
 }
 
-.cm-lp-quote {
+/* Needs .cm-line in the selector to beat the `padding: 0` reset above. */
+.block-cm .cm-line.cm-lp-quote {
   border-left: 3px solid var(--accent-border);
-  padding-left: var(--space-4);
+  padding: 0 1em;
   background: var(--surface-2);
   color: var(--text-subtle);
   font-style: italic;
+}
+
+/* First and last quoted lines carry the <blockquote>'s vertical padding. */
+.block-cm .cm-content > .cm-lp-quote:first-child,
+.block-cm .cm-line:not(.cm-lp-quote) + .cm-line.cm-lp-quote {
+  padding-top: 0.4em;
+}
+.block-cm .cm-content > .cm-lp-quote:last-child,
+.block-cm .cm-line.cm-lp-quote:has(+ .cm-line:not(.cm-lp-quote)) {
+  padding-bottom: 0.4em;
+}
+
+/* Fenced code, matching .block-rendered pre. */
+.block-cm .cm-line.cm-lp-pre {
+  padding: 0 var(--space-5);
+  font-family: var(--mono);
+  font-size: 0.85em;
+  /* A rendered code line is as tall as a body line: 1.55 of the body size. */
+  line-height: calc(1.55em / 0.85);
+  background: var(--code-bg);
+  border: solid var(--border);
+  border-width: 0 1px;
+}
+.block-cm .cm-line.cm-lp-fence {
+  height: calc(var(--space-4) + 1px);
+  overflow: hidden;
+  font-size: 10px;
+  line-height: var(--space-4);
+  color: var(--text-placeholder);
+}
+.block-cm .cm-line.cm-lp-fence-open {
+  border-top-width: 1px;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.block-cm .cm-line.cm-lp-fence-close {
+  border-bottom-width: 1px;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
 }
 
 /* Stands in for the block it creates, so it has to occupy exactly that
