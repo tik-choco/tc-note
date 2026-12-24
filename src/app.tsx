@@ -294,10 +294,12 @@ export function App() {
 
   // Reviews of files that are gone (kept until now so a deletion can be undone).
   useEffect(() => {
-    for (const ref of Object.keys(reviewStore.get())) {
-      const id = fileIdOf(ref);
-      if (id && !getFile(id)) deleteReviews(ref);
-    }
+    reviewStore.load().then(async (history) => {
+      for (const ref of Object.keys(history)) {
+        const id = fileIdOf(ref);
+        if (id && !getFile(id)) await deleteReviews(ref);
+      }
+    }).catch((error) => console.warn("Could not clean up reviews", error));
   }, []);
 
   const focusedPane = narrow ? openPanes(notePanes).includes("note") ? "note" : notePanes.focused : notePanes.focused;

@@ -34,6 +34,7 @@ export function ScoreReview(props: ScoreReviewProps) {
 function ScoreReviewDocument({ net, doc, language, onLocateQuote, onSaveToNote }: ScoreReviewProps & { doc: ReviewDoc }) {
   const t = useT();
   const history = reviewStore.use();
+  const loading = reviewStore.useLoading();
   const versions = Object.hasOwn(history, doc.ref) ? history[doc.ref] : [];
   const latest = versions[0];
   const [selected, setSelected] = useState<string | null>(null);
@@ -100,7 +101,7 @@ function ScoreReviewDocument({ net, doc, language, onLocateQuote, onSaveToNote }
     </div>}
 
     {!entry || !score ? <div class="score-review-empty">
-      {doc.loading ? <span role="status">{t("score.extracting")}</span> : progress || error || (
+      {doc.loading ? <span role="status">{t("score.extracting")}</span> : progress || error || !loading && (
         <button type="button" class="score-review-start" disabled={!runnable} onClick={start}>{t("score.start")}</button>
       )}
     </div> : <>

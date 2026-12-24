@@ -3,6 +3,16 @@ import { __resetAiTaskQueueForTests, cancelAiTask } from '../../aiTaskQueue'
 import { enqueueStudy, retryStudyTask } from '../run'
 import { deleteStudy, getStudyEntry, undoTidy, updateStudyEntry } from '../store'
 
+vi.mock('@tik-choco/mistlib-web', () => {
+  const kv = new Map<string, Uint8Array>()
+  return {
+    storage_kv_get: async (key: string) => kv.get(key),
+    storage_kv_delete: async (key: string) => { kv.delete(key) },
+    storage_kv_set: async (key: string, data: Uint8Array) => { kv.set(key, data) },
+  }
+})
+vi.mock('../../mistNode', () => ({ ensureMistNode: async () => {} }))
+
 const source = {
   fileId: 'sample', title: 'Paper', language: 'en' as const,
   text: '[Page 1]\nThere is a problem and a method.', failure: 'Could not complete the task',
@@ -14,17 +24,18 @@ const outline = JSON.stringify({
 const answer = (text: string) => JSON.stringify({ nodeId: 'n1', points: [{ text, page: 1 }] })
 const texts = () => getStudyEntry(source.fileId)?.study.tree.n1.map(point => point.text)
 
+let storage: Map<string, string>
 beforeEach(() => {
   vi.useFakeTimers()
-  const values = new Map<string, string>()
+  storage = new Map()
   vi.stubGlobal('localStorage', {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => values.set(key, value),
+    getItem: (key: string) => storage.get(key) ?? null,
+    removeItem: (key: string) => storage.delete(key),
   })
 })
 
-afterEach(() => {
-  deleteStudy(source.fileId)
+afterEach(async () => {
+  await deleteStudy(source.fileId)
   __resetAiTaskQueueForTests()
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -50,7 +61,7 @@ describe('study jobs', () => {
     expect(send.mock.calls[2][0][1].content).toContain('selected this passage on page 1: "a method"')
     expect(send.mock.calls[3][0][1].content).toContain('Third')
     expect(texts()).toEqual(['Second', 'First', 'Third', 'Fourth'])
-    undoTidy(source.fileId)
+    await undoTidy(source.fileId)
     expect(texts()).toEqual(['First', 'Second', 'Third', 'Fourth'])
     expect(getStudyEntry(source.fileId)?.study.questions).toHaveLength(2)
   })
@@ -63,7 +74,7 @@ describe('study jobs', () => {
     send.mockImplementation(() => new Promise<string>(resolve => { finish = resolve }))
     enqueueStudy(send, source, { kind: 'ask', question: 'Third?' })
     await vi.advanceTimersByTimeAsync(1)
-    updateStudyEntry(source.fileId, current => current && {
+    await updateStudyEntry(source.fileId, current => current && {
       study: { ...current.study, tree: { n1: [...current.study.tree.n1, { id: 'external', text: 'External edit', page: null, children: [] }] } },
     })
     finish(answer('Third'))
@@ -72,7 +83,7 @@ describe('study jobs', () => {
 
     enqueueStudy(send, source, { kind: 'ask', question: 'Fourth?' })
     await vi.advanceTimersByTimeAsync(1)
-    deleteStudy(source.fileId)
+    await deleteStudy(source.fileId)
     finish(answer('Fourth'))
     await vi.runAllTimersAsync()
     expect(getStudyEntry(source.fileId)).toBeUndefined()
@@ -95,5 +106,19 @@ describe('study jobs', () => {
     finish(answer('Third'))
     await vi.runAllTimersAsync()
     expect(texts()).toEqual(['First', 'Second'])
+  })
+  it('keeps the tree with more answers when localStorage still has a copy', async () => {
+    const send = vi.fn().mockResolvedValueOnce(outline).mockResolvedValueOnce(answer('Third'))
+    enqueueStudy(send, source, { kind: 'build' })
+    await vi.runAllTimersAsync()
+    const older = getStudyEntry(source.fileId)!
+    enqueueStudy(send, source, { kind: 'ask', question: 'Third?' })
+    await vi.runAllTimersAsync()
+    storage.set('tc-note:studies', JSON.stringify({ [source.fileId]: older, legacy: older }))
+    await updateStudyEntry('none', current => current)
+    expect(texts()).toEqual(['First', 'Second', 'Third'])
+    expect(getStudyEntry('legacy')).toEqual(older)
+    expect(storage.size).toBe(0)
+    await deleteStudy('legacy')
   })
 })

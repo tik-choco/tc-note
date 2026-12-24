@@ -52,7 +52,7 @@ export function enqueueReview(send: Send, { ref, kind, title, text }: ReviewDoc,
         pdfStructure: kind === "pdf" ? checkPdfStructure(text) : undefined,
       };
       try {
-        saveReview(ref, entry);
+        await saveReview(ref, entry);
       } catch (cause) {
         throw new Error("REVIEW_STORAGE_FAILED", { cause });
       }
@@ -83,7 +83,7 @@ export function enqueueReviewAnswer(send: Send, doc: ReviewDoc, version: StoredR
       const source = normalizeReviewSource(text.slice(0, MAX_REVIEW_CHARS), kind);
       const citedText = kind === "pdf" && quote?.page != null ? source.pages.get(quote.page) : source.text;
       const verified = quote && citedText !== undefined && containsQuote(quote.quote, citedText);
-      saveReviewAnswer(ref, version.id, key, result.answer && verified
+      await saveReviewAnswer(ref, version.id, key, result.answer && verified
         ? { answer: result.answer, evidence: { ...quote, page: kind === "pdf" ? quote.page : null } }
         : { answer: "", evidence: null });
     },

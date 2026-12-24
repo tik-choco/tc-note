@@ -2,7 +2,7 @@ import type { UseLlmNetResult } from '../../hooks/useLlmNet'
 import { AI_TASK_RETENTION_MS, dismissAiTask, enqueueAiTask, getAiTasks, subscribeAiTasks, type AiTask, type AiTaskRunContext } from '../aiTaskQueue'
 import type { Language } from '../appSettings'
 import { MAX_PAPER_CHARS } from '../paper/pdfText'
-import { getStudyEntry, studyTaskPrefix, updateStudyEntry } from './store'
+import { getStudyEntry, studyStore, studyTaskPrefix, updateStudyEntry } from './store'
 import {
   ANSWER_SCHEMA, STORY_SCHEMA, TIDY_SCHEMA, applyAnswer, applyTidy, askMessage, askPrompt,
   findPoint, hasStudyText, parseStory, sourcePages, storyPrompt, storyReminder, tidyMessage, tidyPrompt,
@@ -77,6 +77,7 @@ export function enqueueStudy(send: Send, source: StudySource, job: StudyJob): Ai
 
 async function runStudy(send: Send, source: StudySource, job: StudyJob, key: string, { signal, setProgress }: AiTaskRunContext): Promise<StudyTaskResult> {
   const { fileId, language } = source
+  await studyStore.load()
   const current = getStudyEntry(fileId)?.study
   const text = source.text?.slice(0, MAX_PAPER_CHARS) ?? ''
   const pages = sourcePages(text)
@@ -107,7 +108,7 @@ async function runStudy(send: Send, source: StudySource, job: StudyJob, key: str
     const study = await askJson(storyPrompt(language), `Paper text:\n${text}\n\n${storyReminder(language)}`, STORY_SCHEMA,
       raw => parseStory(raw, pages, new Date().toISOString()))
     signal.throwIfAborted()
-    updateStudyEntry(fileId, latest => latest ?? { study })
+    await updateStudyEntry(fileId, latest => latest ?? { study })
     return {}
   }
   if (!current) return {}
@@ -119,7 +120,7 @@ async function runStudy(send: Send, source: StudySource, job: StudyJob, key: str
     })
     signal.throwIfAborted()
     let tidyOps = 0
-    updateStudyEntry(fileId, latest => {
+    await updateStudyEntry(fileId, latest => {
       if (!latest || latest.study.createdAt !== current.createdAt) return latest
       const result = applyTidy(latest.study, raw)
       tidyOps = result.ops
@@ -147,7 +148,7 @@ async function runStudy(send: Send, source: StudySource, job: StudyJob, key: str
   })
   signal.throwIfAborted()
   const result: StudyTaskResult = {}
-  updateStudyEntry(fileId, latest => {
+  await updateStudyEntry(fileId, latest => {
     if (!latest || latest.study.createdAt !== current.createdAt) return latest
     const answered = applyAnswer(latest.study, raw, question, pages, target)
     result.nodeId = answered.nodeId

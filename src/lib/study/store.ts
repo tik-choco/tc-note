@@ -1,5 +1,6 @@
 import { cancelAiTask, dismissAiTask, getAiTasks } from '../aiTaskQueue'
-import { createLocalStore, isRecord } from '../localStore'
+import { isRecord } from '../localStore'
+import { createMistStore } from '../mistStore'
 import { STORY_KINDS } from './study'
 import type { StoryKind, Study, StudyPoint } from './types'
 
@@ -40,57 +41,69 @@ function isStudy(value: unknown): value is Study {
     && isList(value.followUps, isString)
 }
 
-const store = createLocalStore<Record<string, StudyEntry>>('tc-note:studies', raw => {
+type StudyEntries = Record<string, StudyEntry>
+
+function parseEntries(raw: unknown): StudyEntries {
   if (!isRecord(raw)) return {}
   return Object.fromEntries(Object.entries(raw).flatMap(([fileId, entry]) => {
     if (!isRecord(entry) || !isStudy(entry.study)) return []
     const beforeTidy = isStudy(entry.beforeTidy) && entry.beforeTidy.createdAt === entry.study.createdAt ? entry.beforeTidy : undefined
     return [[fileId, { study: entry.study, beforeTidy }]]
   }))
-})
+}
 
-function entryOf(entries: Record<string, StudyEntry>, fileId: string): StudyEntry | undefined {
+// Trees cannot be combined, so keep the one that has answered more questions.
+function mergeEntries(stored: StudyEntries, legacy: StudyEntries): StudyEntries {
+  const next = { ...stored }
+  for (const [fileId, old] of Object.entries(legacy)) {
+    const current = entryOf(stored, fileId)
+    if (!current || old.study.questions.length > current.study.questions.length) next[fileId] = old
+  }
+  return next
+}
+
+export const studyStore = createMistStore<StudyEntries>('tc-note:studies', parseEntries, mergeEntries)
+
+function entryOf(entries: StudyEntries, fileId: string): StudyEntry | undefined {
   return Object.hasOwn(entries, fileId) ? entries[fileId] : undefined
 }
 
 export function getStudyEntry(fileId: string): StudyEntry | undefined {
-  return entryOf(store.get(), fileId)
+  return entryOf(studyStore.get(), fileId)
 }
 
 export function useStudyEntry(fileId: string): StudyEntry | undefined {
-  return entryOf(store.use(), fileId)
+  return entryOf(studyStore.use(), fileId)
 }
 
 export function useStudy(fileId: string): Study | undefined {
   return useStudyEntry(fileId)?.study
 }
 
-export function updateStudyEntry(fileId: string, update: (current: StudyEntry | undefined) => StudyEntry | undefined): void {
-  const entries = store.get()
-  const current = entryOf(entries, fileId)
-  const next = update(current)
-  if (next === current) return
-  if (next) {
-    store.set({ ...entries, [fileId]: next })
-  } else {
+export function updateStudyEntry(fileId: string, update: (current: StudyEntry | undefined) => StudyEntry | undefined): Promise<void> {
+  return studyStore.update(entries => {
+    const current = entryOf(entries, fileId)
+    const next = update(current)
+    if (next === current) return entries
+    if (next) return { ...entries, [fileId]: next }
     const updated = { ...entries }
     delete updated[fileId]
-    store.set(updated)
-  }
+    return updated
+  })
 }
 
-export function undoTidy(fileId: string): void {
-  updateStudyEntry(fileId, current => current?.beforeTidy ? { study: current.beforeTidy } : current)
+export function undoTidy(fileId: string): Promise<void> {
+  return updateStudyEntry(fileId, current => current?.beforeTidy ? { study: current.beforeTidy } : current)
 }
 
 export const studyTaskPrefix = (fileId: string) => `study:${JSON.stringify(fileId)}:`
 
-export function deleteStudy(fileId: string): void {
-  updateStudyEntry(fileId, () => undefined)
+export function deleteStudy(fileId: string): Promise<void> {
   const prefix = studyTaskPrefix(fileId)
   for (const task of getAiTasks()) {
     if (!task.dedupeKey?.startsWith(prefix)) continue
     if (task.status === 'failed' || task.status === 'complete' || task.status === 'cancelled') dismissAiTask(task.id)
     else cancelAiTask(task.id)
   }
+  return updateStudyEntry(fileId, () => undefined)
 }

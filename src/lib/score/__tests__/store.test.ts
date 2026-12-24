@@ -2,8 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetAiTaskQueueForTests, cancelAiTask, getAiTasks } from "../../aiTaskQueue";
 import { enqueueReview, enqueueReviewAnswer, reviewFingerprint } from "../runReview";
 import { checkScoreSource, SCORE_RUBRICS } from "../score";
-import { deleteReviews, reviewStore, saveReview, storedReviewScore, type StoredReview } from "../store";
+import { deleteReviews, reviewStore, saveReview, saveReviewAnswer, storedReviewScore, type StoredReview } from "../store";
 import { parseReview } from "../parse";
+
+vi.mock("@tik-choco/mistlib-web", () => {
+  const kv = new Map<string, Uint8Array>();
+  return {
+    storage_kv_get: async (key: string) => kv.get(key),
+    storage_kv_delete: async (key: string) => { kv.delete(key); },
+    storage_kv_set: async (key: string, data: Uint8Array) => { kv.set(key, data); },
+  };
+});
+vi.mock("../../mistNode", () => ({ ensureMistNode: async () => {} }));
 
 const answers = JSON.stringify({
   criteria: Object.fromEntries(SCORE_RUBRICS.general.criteria.map(({ id }) => [id, { score: 4, confidence: 3 }])),
@@ -20,18 +30,14 @@ function version(id: string, at: number): StoredReview {
 }
 
 let storage: Map<string, string>;
-let quota: number;
 const key = "tc-note:score-reviews";
-beforeEach(() => {
+beforeEach(async () => {
   storage = new Map();
-  quota = Infinity;
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      if (value.length > quota) throw new DOMException("Space exhausted", "QuotaExceededError");
-      storage.set(key, value);
-    },
+    removeItem: (key: string) => storage.delete(key),
   });
+  await reviewStore.update(() => ({}));
   vi.useFakeTimers();
 });
 afterEach(() => {
@@ -41,32 +47,30 @@ afterEach(() => {
 });
 
 describe("review history", () => {
-  it("keeps at most five versions per document and limits total retention", () => {
-    for (let n = 1; n <= 6; n++) saveReview("note", version(`a${n}`, n));
+  it("keeps at most five versions per document and limits total retention", async () => {
+    for (let n = 1; n <= 6; n++) await saveReview("note", version(`a${n}`, n));
     expect(reviewStore.get().note.map(item => item.at)).toEqual([6, 5, 4, 3, 2]);
-    for (let n = 1; n <= 79; n++) saveReview(`file:${n}`, version(`file-version-${n}`, 100 + n));
+    for (let n = 1; n <= 79; n++) await saveReview(`file:${n}`, version(`file-version-${n}`, 100 + n));
     const history = reviewStore.get();
     expect(Object.keys(history)).toHaveLength(80);
     expect(history.note.map(item => item.at)).toEqual([6]);
-    deleteReviews("note");
+    await deleteReviews("note");
     expect(reviewStore.get().note).toBeUndefined();
     expect(reviewStore.get()["file:1"]).toHaveLength(1);
   });
 
-  it("drops the oldest past version first after a quota failure", () => {
-    for (const [ref, id, at] of [["older", "a", 1], ["newer", "b", 2], ["older", "c", 3], ["newer", "d", 4]] as const) {
-      saveReview(ref, version(id, at));
-    }
-    quota = storage.get(key)!.length + 5;
-    saveReview("newer", version("e", 5));
-    expect(reviewStore.get().older.map(item => item.id)).toEqual(["c"]);
-    expect(reviewStore.get().newer.map(item => item.id)).toEqual(["e", "d", "b"]);
-  });
-
-  it("restores checked scoring data after a storage read", () => {
-    saveReview("note", version("a", 1));
-    storage.set(key, storage.get(key)! + " ");
-    expect(storedReviewScore(reviewStore.get().note[0]).total).toBe(63);
+  it("combines reviews left in localStorage with the stored ones", async () => {
+    await saveReview("note", version("b", 2));
+    await saveReviewAnswer("note", "b", "ja:0", { answer: "new", evidence: null });
+    const answered = { ...version("b", 2), answers: { "ja:0": { answer: "old", evidence: null }, "en:0": { answer: "12 ms", evidence: null } } };
+    storage.set(key, JSON.stringify({ note: [version("c", 3), answered, version("a", 1)], other: [version("d", 4)], broken: [{ id: "x" }] }));
+    await saveReview("note", version("e", 5));
+    const history = reviewStore.get();
+    expect(Object.keys(history)).toEqual(["note", "other"]);
+    expect(history.note.map(item => item.id)).toEqual(["e", "c", "b", "a"]);
+    expect(history.note[2].answers).toEqual({ "ja:0": { answer: "new", evidence: null }, "en:0": { answer: "12 ms", evidence: null } });
+    expect(storedReviewScore(history.other[0]).total).toBe(63);
+    expect(storage.has(key)).toBe(false);
   });
 });
 
@@ -115,11 +119,11 @@ describe("queued reviews and questions", () => {
 
   it("binds an answer to its review version and rejects unsupported answers", async () => {
     const first = version("first", 1);
-    saveReview(doc.ref, first);
+    await saveReview(doc.ref, first);
     const send = vi.fn(async () => JSON.stringify({ answer: "13 milliseconds", evidence: { quote: "A made-up result", page: null } }));
     expect(enqueueReviewAnswer(send, { ...doc, text: "changed" }, first, 0, "ja")).toBeUndefined();
     enqueueReviewAnswer(send, doc, first, 0, "ja");
-    saveReview(doc.ref, version("second", 2));
+    await saveReview(doc.ref, version("second", 2));
     await vi.runAllTimersAsync();
     expect(reviewStore.get()[doc.ref][0].answers).toEqual({});
     expect(reviewStore.get()[doc.ref][1].answers["ja:0"]).toEqual({ answer: "", evidence: null });

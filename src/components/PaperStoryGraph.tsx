@@ -1,6 +1,6 @@
 import { useId, useMemo } from "preact/hooks";
 import { useT } from "../hooks/useAppSettings";
-import { useStudy } from "../lib/study/store";
+import { studyStore, useStudy } from "../lib/study/store";
 import { GAP_Y, NODE_H, NODE_W, layoutStory, pointPages } from "../lib/study/study";
 import type { StudyPoint } from "../lib/study/types";
 import "../styles/paper-study.css";
@@ -23,9 +23,10 @@ function firstPointPage(points: StudyPoint[]): number {
 export function PaperStoryGraph({ fileId, title, onGoToPage }: PaperStoryGraphProps) {
   const t = useT();
   const study = useStudy(fileId);
+  const loading = studyStore.useLoading();
   const arrow = useId();
   const layout = useMemo(() => study && layoutStory(study.nodes, study.edges), [study]);
-  if (!study || !layout) return <div class="paper-study-graph paper-study-graph--empty">{t("study.graphEmpty")}</div>;
+  if (!study || !layout) return <div class="paper-study-graph paper-study-graph--empty">{!loading && t("study.graphEmpty")}</div>;
 
   const positions = new Map(layout.nodes.map(position => [position.node.id, position]));
   const width = layout.width + PAD * 2 + (layout.back.size ? BACK_PAD : 0);

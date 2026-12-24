@@ -6,7 +6,7 @@ import { cancelAiTask, dismissAiTask } from "../lib/aiTaskQueue";
 import type { Language } from "../lib/appSettings";
 import { studyToMarkdown } from "../lib/study/markdown";
 import { enqueueStudy, retryStudyTask, studyTasks } from "../lib/study/run";
-import { undoTidy, useStudyEntry } from "../lib/study/store";
+import { studyStore, undoTidy, useStudyEntry } from "../lib/study/store";
 import { ancestorsOf, branchAddedCount, findPoint, hasStudyText } from "../lib/study/study";
 import type { StudyPoint, StudyTarget } from "../lib/study/types";
 import { isImeComposing } from "../lib/util";
@@ -37,6 +37,7 @@ export function PaperStudy(props: PaperStudyProps) {
 function StudyPanel({ net, language, fileId, title, text, textError, selection, onClearSelection, onGoToPage, onSaveToNote, expanded }: PaperStudyProps) {
   const t = useT();
   const entry = useStudyEntry(fileId);
+  const loading = studyStore.useLoading();
   const study = entry?.study;
   const queue = useAiTaskQueue();
   const tasks = studyTasks(queue, fileId);
@@ -47,6 +48,7 @@ function StudyPanel({ net, language, fileId, title, text, textError, selection, 
   const tidyResult = tasks.findLast(task => task.status === "complete" && task.result?.tidyOps !== undefined);
   const fresh = useMemo(() => new Set(recent?.result?.added), [recent]);
 
+  const [undoFailed, setUndoFailed] = useState(false);
   const [question, setQuestion] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [nodeId, setNodeId] = useState<string>();
@@ -156,8 +158,8 @@ function StudyPanel({ net, language, fileId, title, text, textError, selection, 
   </p>;
 
   if (!study) return <section class="paper-study paper-study--empty">
-    <button type="button" class="paper-study-action paper-study-action--primary" disabled={!ready || !!active}
-      onClick={() => enqueueStudy(net.send, source, { kind: "build" })}>{t("study.start")}</button>
+    {!loading && <button type="button" class="paper-study-action paper-study-action--primary" disabled={!ready || !!active}
+      onClick={() => enqueueStudy(net.send, source, { kind: "build" })}>{t("study.start")}</button>}
     {progress}
     {error}
     {textStatus}
@@ -172,7 +174,7 @@ function StudyPanel({ net, language, fileId, title, text, textError, selection, 
         <button type="button" class="paper-study-icon" title={t("study.tidy")} aria-label={t("study.tidy")} disabled={tidying}
           onClick={() => enqueueStudy(net.send, source, { kind: "tidy" })}><Icon name="list" size={15} /></button>
         {entry?.beforeTidy && <button type="button" class="paper-study-icon" title={t("study.undo")} aria-label={t("study.undo")}
-          onClick={() => undoTidy(fileId)}><Icon name="reset" size={15} /></button>}
+          onClick={() => { undoTidy(fileId).then(() => setUndoFailed(false), () => setUndoFailed(true)); }}><Icon name="reset" size={15} /></button>}
         <button type="button" class="paper-study-icon" title={t("study.save")} aria-label={t("study.save")} onClick={save}>
           <Icon name="note" size={15} />
         </button>
@@ -193,6 +195,7 @@ function StudyPanel({ net, language, fileId, title, text, textError, selection, 
         onToggle={toggle} onTarget={chooseTarget} onPage={onGoToPage} />
     </div>
     <form class="paper-study-composer" onSubmit={event => { event.preventDefault(); ask(); }}>
+      {undoFailed && <p class="paper-study-status paper-study-status--error" role="alert">{t("study.failed")}</p>}
       {progress}
       {error}
       {textStatus}
