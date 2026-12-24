@@ -532,6 +532,7 @@ export function NotePane(props: {
             onSplit={blockActions.splitBlockAtCursor}
             onMergeIntoPrevious={blockActions.mergeIntoPrevious}
             onMergeNext={blockActions.mergeNext}
+            onIndentIntoPrevious={blockActions.indentIntoPrevious}
             onSelectRange={selectBlockRange}
             onInsertAfter={blockActions.insertBlockAfter}
             onInsertBlocksAfter={blockActions.insertBlocksAfter}

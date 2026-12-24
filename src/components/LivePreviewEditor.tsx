@@ -20,6 +20,7 @@ import {
 import { insertPasteAtCursor, type PastePayload } from "../lib/blocks";
 import { pendingBlockCaret } from "../lib/blockActions";
 import { isAtBlockStart, isInsideOpenFence } from "../lib/blockEditing";
+import { linePrefixChanges, shiftedCaret, shiftListItems } from "../lib/listIndent";
 import { isTableMarkdown } from "../lib/table";
 import { INSERT_OPTIONS, resolveScaffold } from "../lib/blockScaffolds";
 import { useT } from "../hooks/useAppSettings";
@@ -224,6 +225,9 @@ type Props = {
   onMergeIntoPrevious: () => void;
   /** Delete at the very end of the block. */
   onMergeNext?: () => void;
+  /** Tab on a list item with nothing above it in this block — nest it under the
+   *  list in the previous block. */
+  onIndentIntoPrevious?: (caret: number) => void;
   /** Ctrl+V of a screenshot (or other clipboard image) — see handlePaste's
    *  image branch below. Forwarded up through Block to BlockEditor, which
    *  owns the actual embed pipeline. */
@@ -395,6 +399,29 @@ export function LivePreviewEditor(props: Props) {
     return false;
   }
 
+  // Tab / Shift+Tab nest and un-nest list items. On a list item the key is
+  // always consumed, so it never moves focus away mid-list (Escape then Tab,
+  // CodeMirror's own escape hatch, still does). Elsewhere it stays native.
+  function handleTab(view: EditorView, direction: 1 | -1): boolean {
+    if (view.composing) return false;
+    const { state } = view;
+    const { from, to, anchor, head } = state.selection.main;
+    const doc = state.doc.toString();
+    const next = shiftListItems(doc, from, to, direction);
+    if (next === null) return false;
+    if (next !== doc) {
+      view.dispatch({
+        changes: linePrefixChanges(doc, next),
+        selection: { anchor: shiftedCaret(doc, next, anchor), head: shiftedCaret(doc, next, head) },
+        scrollIntoView: true,
+        userEvent: direction === 1 ? "input.indent" : "delete.dedent",
+      });
+    } else if (direction === 1 && from === to) {
+      cb.current.onIndentIntoPrevious?.(head);
+    }
+    return true;
+  }
+
   // "[]" or "[ ]" + space at the start of a line becomes a task list item.
   function handleSpace(view: EditorView): boolean {
     if (view.composing) return false;
@@ -528,6 +555,7 @@ export function LivePreviewEditor(props: Props) {
             { key: "Shift-Enter", run: insertNewline },
             { key: "Backspace", run: handleBackspace },
             { key: "Space", run: handleSpace },
+            { key: "Tab", run: (v) => handleTab(v, 1), shift: (v) => handleTab(v, -1) },
             { key: "Mod-a", run: handleSelectAll },
             { key: "Mod-b", run: (v) => toggleMarker(v, "**") },
             { key: "Mod-i", run: (v) => toggleMarker(v, "*") },

@@ -1,4 +1,5 @@
 import { mergeBlockText, scaffoldCaret, splitBlockText } from "./blockEditing";
+import { shiftedCaret, shiftListItems } from "./listIndent";
 import { insertPasteAtCursor, joinBlocks, splitBlocks, type PastePayload } from "./blocks";
 
 // Cross-block caret hand-off: whenever an action activates a *different*
@@ -133,6 +134,23 @@ export function createBlockActions(state: {
     setActiveBlockIndex(index);
   }
 
+  // Tab on a list item that opens its block, when the block above is a list too
+  // (a blank line between items, or items added from the "+" menu): nesting
+  // only exists within one block, so join the two. No-op after anything else.
+  function indentIntoPrevious(index: number, caret: number) {
+    if (index === 0) return;
+    const joined = `${blocksSnapshot[index - 1]}\n${blocksSnapshot[index]}`;
+    const at = blocksSnapshot[index - 1].length + 1 + caret;
+    const text = shiftListItems(joined, at, at, 1);
+    if (text === null || text === joined) return;
+    const next = blocksSnapshot.slice();
+    next.splice(index - 1, 2, text);
+    setBlocksSnapshot(next);
+    setContent(joinBlocks(next));
+    pendingBlockCaret.target = { index: index - 1, caret: shiftedCaret(joined, text, at) };
+    setActiveBlockIndex(index - 1);
+  }
+
   // Arrow-up/down that has run out of lines inside the current block steps
   // into the adjacent one. Each block is its own editor, so without this the
   // caret just stops dead at every block boundary and vertical navigation
@@ -241,6 +259,7 @@ export function createBlockActions(state: {
     splitBlockAtCursor,
     mergeIntoPrevious,
     mergeNext,
+    indentIntoPrevious,
     focusAdjacentBlock,
     insertBlockAfter,
     insertBlocksAfter,

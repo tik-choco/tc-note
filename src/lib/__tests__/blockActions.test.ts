@@ -131,6 +131,25 @@ describe("mergeIntoPrevious", () => {
   });
 });
 
+describe("indentIntoPrevious", () => {
+  it("joins a list block to the list above, nested, with the caret kept", () => {
+    const { state, actions } = makeHarness(["- a", "- bc\n- d", "x"]);
+    pendingBlockCaret.target = null;
+    actions.indentIntoPrevious(1, 3);
+    expect(state.blocksSnapshot).toEqual(["- a\n  - bc\n- d", "x"]);
+    expect(state.activeBlockIndex).toBe(0);
+    expect(pendingBlockCaret.target).toEqual({ index: 0, caret: 9 });
+  });
+
+  it("does nothing after a block that isn't a list, or in the first block", () => {
+    const { state, actions } = makeHarness(["- z", "text", "- b"]);
+    actions.indentIntoPrevious(2, 3);
+    actions.indentIntoPrevious(0, 3);
+    expect(state.blocksSnapshot).toEqual(["- z", "text", "- b"]);
+    expect(state.activeBlockIndex).toBeNull();
+  });
+});
+
 describe("focusAdjacentBlock", () => {
   it("moves down into the next block's first line, holding the column", () => {
     const { state, actions } = makeHarness(["abcdef", "ghijkl"]);

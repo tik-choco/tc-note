@@ -232,6 +232,7 @@ export function Block(props: {
   onSplit: (cursor: number, paste?: PastePayload) => void;
   onMergeIntoPrevious: () => void;
   onMergeNext?: () => void;
+  onIndentIntoPrevious?: (caret: number) => void;
   /** Ctrl+V of a screenshot (or other clipboard image) while this block is
    *  active — forwarded from LivePreviewEditor's paste handler up to
    *  BlockEditor, which embeds it via the same pipeline a drop uses (see
@@ -385,6 +386,7 @@ export function Block(props: {
         onSplit={onSplit}
         onMergeIntoPrevious={onMergeIntoPrevious}
         onMergeNext={props.onMergeNext}
+        onIndentIntoPrevious={props.onIndentIntoPrevious}
         onPasteImage={onPasteImage}
         onDeactivate={onDeactivate}
         onEscalateSelectAll={onEscalateSelectAll}

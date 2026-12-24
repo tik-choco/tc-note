@@ -47,6 +47,7 @@ export function BlockEditor(props: {
   onSplit: (index: number, cursor: number, paste?: PastePayload) => void;
   onMergeIntoPrevious: (index: number) => void;
   onMergeNext: (index: number) => void;
+  onIndentIntoPrevious: (index: number, caret: number) => void;
   onInsertAfter: (index: number, scaffold: string, focus: boolean) => void;
   onInsertBlocksAfter: (index: number, scaffolds: string[], focus: boolean) => void;
   /** A dropped file was too large to embed inline (see lib/files.ts) — surfaced as a toast. */
@@ -342,6 +343,7 @@ export function BlockEditor(props: {
             onSplit={(cursor, paste) => onSplit(i, cursor, paste)}
             onMergeIntoPrevious={() => onMergeIntoPrevious(i)}
             onMergeNext={() => props.onMergeNext(i)}
+            onIndentIntoPrevious={(caret) => props.onIndentIntoPrevious(i, caret)}
             onPasteImage={(file) => void handleImagePaste(i, file)}
             onEscalateSelectAll={onEscalateSelectAll}
             onExtendBlockSelection={(dir) => onExtendBlockSelection(i, dir)}
