@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NoteMeta } from "../mistlib";
-import { buildNoteLinks, layoutNoteGraph, nearbyNoteIds, visibleGraphNotes } from "../noteGraph";
+import { buildNoteLinks, nearbyNoteIds, visibleGraphNotes } from "../noteGraph";
 
 function note(id: string, title = id, folderId: string | null = null): NoteMeta {
   return { id, title, folderId, cid: null, updatedAt: 0, favorite: false, preview: "" };
@@ -39,16 +39,5 @@ describe("note graph", () => {
     for (const { id } of hidden) {
       expect(visibleGraphNotes(notes, folders, id).map(note => note.id)).toEqual(["normal", id]);
     }
-  });
-
-  it("places 300 nodes deterministically and finishes the layout within a second", () => {
-    const ids = Array.from({ length: 300 }, (_, i) => `note-${i}`);
-    const links = ids.slice(1).map((id, i) => ({ from: ids[i], to: id }));
-    const start = performance.now();
-    const positions = layoutNoteGraph(ids, links);
-    expect(performance.now() - start).toBeLessThan(1000);
-    expect(positions.size).toBe(300);
-    expect([...positions.values()].every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))).toBe(true);
-    expect(layoutNoteGraph([...ids].reverse(), [...links].reverse())).toEqual(positions);
   });
 });

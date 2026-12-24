@@ -63,15 +63,25 @@
 }
 
 .note-graph-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   cursor: grab;
 }
 
-.note-graph-canvas:active {
+.note-graph-canvas[data-over="true"] {
+  cursor: pointer;
+}
+
+.note-graph-canvas:active,
+.note-graph-canvas[data-dragging="true"] {
   cursor: grabbing;
 }
 
@@ -83,58 +93,4 @@
   margin: 0;
   color: var(--text-subtle);
   pointer-events: none;
-}
-
-.note-graph-link {
-  stroke: var(--border-strong);
-}
-
-.note-graph-link[data-active="true"] {
-  stroke: var(--accent);
-}
-
-.note-graph-node {
-  color: var(--accent);
-  cursor: pointer;
-}
-
-.note-graph-node circle {
-  fill: var(--surface);
-  stroke: var(--accent);
-  stroke-width: 1.5;
-}
-
-.note-graph-node[data-active="true"] {
-  color: var(--on-accent);
-}
-
-.note-graph-node[data-active="true"] circle {
-  fill: var(--accent);
-}
-
-.note-graph-node:is(:hover, :focus-visible) circle {
-  stroke-width: 3;
-}
-
-.note-graph-label,
-.note-graph-icon {
-  fill: var(--text-h);
-  text-anchor: middle;
-}
-
-.note-graph-label {
-  paint-order: stroke;
-  stroke: var(--surface);
-  stroke-width: 3;
-  stroke-linejoin: round;
-  font-size: 12px;
-}
-
-.note-graph-node[data-active="true"] .note-graph-label {
-  font-weight: 700;
-}
-
-.note-graph-icon {
-  dominant-baseline: central;
-  font-size: 12px;
 }
