@@ -98,12 +98,9 @@ const baseDict = {
 
   "block.clickToEdit": { ja: "クリックして編集", en: "Click to edit" },
   "block.startFirstNote": { ja: "入力して最初のノートを作成", en: "Start typing to create your first note" },
-  "block.clickToStart": { ja: "クリックして入力を開始...", en: "Click to start typing..." },
-  "block.placeholder": { ja: "入力してください...", en: "Type here..." },
 
   "blockEditor.insertBelow": { ja: "この下にブロックを追加", en: "Add a block below" },
   "blockEditor.addNewBlock": { ja: "新しいブロックを追加", en: "Add a new block" },
-  "blockEditor.addBlockPrompt": { ja: "+ クリックして入力を追加", en: "+ Click to add text" },
   "blockEditor.dragToReorder": { ja: "ドラッグして並べ替え", en: "Drag to reorder" },
   "blockEditor.fileTooLarge": {
     ja: (params) => `"${params.name}" は大きすぎるため追加できませんでした（4MBまで）`,

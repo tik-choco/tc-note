@@ -73,12 +73,9 @@ export const ko: Record<BaseTranslationKey, Entry> = {
 
   "block.clickToEdit": "클릭하여 편집",
   "block.startFirstNote": "입력을 시작해 첫 노트를 만들어 보세요",
-  "block.clickToStart": "클릭하여 입력 시작...",
-  "block.placeholder": "여기에 입력하세요...",
 
   "blockEditor.insertBelow": "아래에 블록 추가",
   "blockEditor.addNewBlock": "새 블록 추가",
-  "blockEditor.addBlockPrompt": "+ 클릭하여 텍스트 추가",
   "blockEditor.dragToReorder": "드래그하여 순서 변경",
   "blockEditor.fileTooLarge": (params) => `"${params.name}" 파일이 너무 커서 추가할 수 없습니다 (최대 4MB)`,
 

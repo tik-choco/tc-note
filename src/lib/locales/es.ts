@@ -75,12 +75,9 @@ export const es: Record<BaseTranslationKey, Entry> = {
 
   "block.clickToEdit": "Haz clic para editar",
   "block.startFirstNote": "Empieza a escribir para crear tu primera nota",
-  "block.clickToStart": "Haz clic para empezar a escribir...",
-  "block.placeholder": "Escribe aquí...",
 
   "blockEditor.insertBelow": "Añadir un bloque debajo",
   "blockEditor.addNewBlock": "Añadir un nuevo bloque",
-  "blockEditor.addBlockPrompt": "+ Haz clic para añadir texto",
   "blockEditor.dragToReorder": "Arrastra para reordenar",
   "blockEditor.fileTooLarge": (params) => `"${params.name}" es demasiado grande para añadirlo (máx. 4MB)`,
 

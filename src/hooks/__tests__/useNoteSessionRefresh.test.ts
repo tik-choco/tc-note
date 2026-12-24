@@ -117,7 +117,6 @@ it("saves the first block as a new note and shows its updated status", async () 
     const actions = createBlockActions(session);
     return Block({
       index: 0,
-      isFirstNote: storedNotes.length === 0,
       text: session.blocksSnapshot[0],
       active: session.activeBlockIndex === 0,
       onActivate: () => session.setActiveBlockIndex(0),

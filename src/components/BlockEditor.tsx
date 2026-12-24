@@ -32,7 +32,6 @@ export function BlockEditor(props: {
   blockMarks?: readonly { tone: string; label: string }[] | null;
   titleInputRef: Ref<HTMLInputElement>;
   title: string;
-  isFirstNote: boolean;
   onTitleChange: (title: string) => void;
   blocks: string[];
   /** Stable per-block ids parallel to `blocks`, from useCollab — used as row keys so a
@@ -347,8 +346,6 @@ export function BlockEditor(props: {
             onEscalateSelectAll={onEscalateSelectAll}
             onExtendBlockSelection={(dir) => onExtendBlockSelection(i, dir)}
             onNavigateBlock={(dir, column, x) => onNavigateBlock(i, dir, column, x)}
-            showEmptyPlaceholder={blocks.length === 1}
-            isFirstNote={props.isFirstNote}
             peerEditors={collabPeers.filter((p) => p.activeBlock === i)}
             bibliography={bibliography}
           />
@@ -356,8 +353,8 @@ export function BlockEditor(props: {
       ))}
       {!lastBlockEmpty && !editing && (
         <div class="block-add-row">
-          <div class="block-add" onClick={onAddBlock} title={t("blockEditor.addNewBlock")}>
-            {t("blockEditor.addBlockPrompt")}
+          <div class="block-add" onClick={onAddBlock} role="button" aria-label={t("blockEditor.addNewBlock")}>
+            {"\u00a0"}
           </div>
           <InsertMenu className="block-gutter-insert block-gutter-insert--end" title={t("insertMenu.addBlock")} onInsert={(scaffold, focus) => onInsertAfter(blocks.length - 1, scaffold, focus)} />
         </div>

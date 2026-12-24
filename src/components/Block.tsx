@@ -138,6 +138,17 @@ function renderBlockHtml(block: string, bibliography: Map<string, BibtexEntry>):
   return html;
 }
 
+// Blocks whose source takes different room than what it renders to (math,
+// diagrams, tables, rules, raw HTML ...). They are edited in a popover so the
+// page doesn't move.
+function needsSourcePopover(text: string, bibliography: Map<string, BibtexEntry>): boolean {
+  if (text.trim() === "") return false;
+  if (isTableMarkdown(text) || isMermaidBlock(text) || isBibtexBlock(text)) return true;
+  if (/^.+\n {0,3}(=+|-+)\s*$/m.test(text)) return true; // setext heading
+  if (/<[a-zA-Z!/][^>\n]*>|&#?\w+;/.test(text.replace(/```[\s\S]*?```|`[^`\n]*`|<https?:[^>]*>/g, ""))) return true;
+  return /class="katex|<hr|<table/.test(renderBlockHtml(text, bibliography));
+}
+
 const EMPTY_BIBLIOGRAPHY: Map<string, BibtexEntry> = new Map();
 
 // Small floating card shown while hovering/focusing a .bibtex-ref span (see
@@ -236,11 +247,6 @@ export function Block(props: {
   /** Arrow keys past this block's edge — move the caret into the adjacent
    *  block. False if there is no such block. */
   onNavigateBlock?: (direction: 1 | -1, column: number, x?: number) => boolean;
-  /** Show the "click to start typing" invite in the empty state. Only true for
-   *  the sole block of an empty note — otherwise repeated blank lines (e.g. from
-   *  pressing Enter several times) would each print the invite text. */
-  showEmptyPlaceholder?: boolean;
-  isFirstNote?: boolean;
   /** Known citekey -> entry map for the whole note (see collectBibliography),
    *  used to linkify "@key" mentions in rendered prose and to look up the
    *  hover card's contents. */
@@ -260,7 +266,6 @@ export function Block(props: {
     onEscalateSelectAll,
     onExtendBlockSelection,
     onNavigateBlock,
-    showEmptyPlaceholder = true,
     bibliography = EMPTY_BIBLIOGRAPHY,
   } = props;
   const t = useT();
@@ -362,9 +367,16 @@ export function Block(props: {
     onActivate();
   }
 
-  if (active) {
+  // Decided when editing starts and then kept: switching editors mid-typing
+  // would drop the caret.
+  const popoverRef = useRef<boolean | null>(null);
+  if (!active) popoverRef.current = null;
+  else if (popoverRef.current === null) popoverRef.current = needsSourcePopover(text, bibliography);
+
+  function renderEditor(source: boolean) {
     return (
       <LivePreviewEditor
+        source={source}
         wikiTitles={props.wikiTitles}
         index={index}
         text={text}
@@ -382,62 +394,78 @@ export function Block(props: {
     );
   }
 
-  if (text.trim() === "") {
-    // A non-sole empty block is just a blank line — render a non-breaking space
-    // so it keeps a full line's height (and stays clickable) without printing
-    // the invite text on every blank line. It has to be U+00A0 written as an
-    // escape, not a literal " ": a plain space collapses under white-space:
-    // normal, leaving the row only its 4px of padding tall, so blank lines
-    // rendered as slivers and everything below them sat too high.
+  if (active && !popoverRef.current) return renderEditor(false);
+  if (active) {
     return (
-      <div class="block block-empty" style={peerBorder} onClick={onActivate} onKeyDown={handleActivateKeyDown} tabIndex={0} role="button" title={peerLabel ?? t("block.clickToEdit")}>
-        {showEmptyPlaceholder && !props.isFirstNote ? t("block.clickToStart") : "\u00a0"}
+      <div class="block-popover-host">
+        {/* mousedown is swallowed so clicking the preview keeps the editor open */}
+        <div class="block-popover-host-preview" onMouseDown={(e) => e.preventDefault()}>
+          <div class="block-popover-preview">{renderView()}</div>
+        </div>
+        {renderEditor(true)}
       </div>
     );
   }
+  return renderView();
 
-  if (isTableMarkdown(text)) {
+  function renderView() {
+    if (text.trim() === "") {
+      // A non-sole empty block is just a blank line — render a non-breaking space
+      // so it keeps a full line's height (and stays clickable) without printing
+      // the invite text on every blank line. It has to be U+00A0 written as an
+      // escape, not a literal " ": a plain space collapses under white-space:
+      // normal, leaving the row only its 4px of padding tall, so blank lines
+      // rendered as slivers and everything below them sat too high.
+      return (
+        <div class="block block-empty" style={peerBorder} onClick={onActivate} onKeyDown={handleActivateKeyDown} tabIndex={0} role="button" title={peerLabel ?? t("block.clickToEdit")}>
+          {"\u00a0"}
+        </div>
+      );
+    }
+
+    if (isTableMarkdown(text)) {
+      return (
+        <div class="block block-table-wrap" style={peerBorder} onKeyDown={handleContainerKeyDown} tabIndex={0} title={peerLabel}>
+          <TableBlock text={text} onChange={onChange} onEditRaw={onActivate} />
+        </div>
+      );
+    }
+
+    if (isMermaidBlock(text)) {
+      return (
+        <div class="block block-mermaid-wrap" style={peerBorder} onKeyDown={handleContainerKeyDown} tabIndex={0} title={peerLabel}>
+          <MermaidBlock text={text} onEditRaw={onActivate} />
+        </div>
+      );
+    }
+
+    if (isBibtexBlock(text)) {
+      return (
+        <div class="block block-bibtex-wrap" style={peerBorder} onKeyDown={handleContainerKeyDown} tabIndex={0} title={peerLabel}>
+          <BibtexBlock text={text} onEditRaw={onActivate} />
+        </div>
+      );
+    }
+
+    const citeEntry = citePopover ? bibliography.get(citePopover.key) : undefined;
+
     return (
-      <div class="block block-table-wrap" style={peerBorder} onKeyDown={handleContainerKeyDown} tabIndex={0} title={peerLabel}>
-        <TableBlock text={text} onChange={onChange} onEditRaw={onActivate} />
-      </div>
+      <>
+        <div
+          class="block block-rendered"
+          style={peerBorder}
+          onClick={handleRenderedClick}
+          onKeyDown={handleContainerKeyDown}
+          onMouseOver={handleCiteHoverStart}
+          onMouseOut={handleCiteHoverEnd}
+          onFocus={handleCiteHoverStart}
+          onBlur={handleCiteHoverEnd}
+          tabIndex={0}
+          title={peerLabel ?? t("block.clickToEdit")}
+          dangerouslySetInnerHTML={{ __html: renderBlockHtml(text, bibliography) }}
+        />
+        {citePopover && citeEntry && <BibtexHoverCard entry={citeEntry} rect={citePopover.rect} />}
+      </>
     );
   }
-
-  if (isMermaidBlock(text)) {
-    return (
-      <div class="block block-mermaid-wrap" style={peerBorder} onKeyDown={handleContainerKeyDown} tabIndex={0} title={peerLabel}>
-        <MermaidBlock text={text} onEditRaw={onActivate} />
-      </div>
-    );
-  }
-
-  if (isBibtexBlock(text)) {
-    return (
-      <div class="block block-bibtex-wrap" style={peerBorder} onKeyDown={handleContainerKeyDown} tabIndex={0} title={peerLabel}>
-        <BibtexBlock text={text} onEditRaw={onActivate} />
-      </div>
-    );
-  }
-
-  const citeEntry = citePopover ? bibliography.get(citePopover.key) : undefined;
-
-  return (
-    <>
-      <div
-        class="block block-rendered"
-        style={peerBorder}
-        onClick={handleRenderedClick}
-        onKeyDown={handleContainerKeyDown}
-        onMouseOver={handleCiteHoverStart}
-        onMouseOut={handleCiteHoverEnd}
-        onFocus={handleCiteHoverStart}
-        onBlur={handleCiteHoverEnd}
-        tabIndex={0}
-        title={peerLabel ?? t("block.clickToEdit")}
-        dangerouslySetInnerHTML={{ __html: renderBlockHtml(text, bibliography) }}
-      />
-      {citePopover && citeEntry && <BibtexHoverCard entry={citeEntry} rect={citePopover.rect} />}
-    </>
-  );
 }

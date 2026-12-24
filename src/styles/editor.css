@@ -52,7 +52,9 @@
   transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 
-.block:hover {
+.block:hover,
+.block:focus-visible {
+  outline: none;
   background: var(--surface-hover);
 }
 
@@ -84,12 +86,37 @@
   outline: none;
 }
 
-/* Quiet ring around the block currently being edited — the same accent
-   treatment .block-row--selected uses, so "focused" and "selected" read as
-   one visual language instead of two. */
+/* The block being edited gets a tint, no outline. */
 .block-cm:has(.cm-editor.cm-focused) {
   border-radius: var(--radius-md);
-  box-shadow: 0 0 0 1px var(--accent-border);
+  background: var(--surface-hover);
+}
+
+/* Source that can't be edited in place opens under the rendered block, which
+   stays put and updates as you type. */
+.block-popover-host {
+  position: relative;
+}
+.block-popover-preview {
+  pointer-events: none;
+  border-radius: var(--radius-md);
+}
+.block-popover-host > .block-cm,
+.block-popover-host > .block-cm:has(.cm-editor.cm-focused) {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-2) 0;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  box-shadow: var(--shadow-2, 0 8px 24px rgb(0 0 0 / 0.18));
+}
+.block-popover-host > .block-cm .cm-content {
+  font-family: var(--mono);
+  font-size: 13px;
 }
 
 .block-cm .cm-scroller {
@@ -99,6 +126,7 @@
 }
 
 .block-cm .cm-content {
+  --lp-base: 16px;
   padding: 2px var(--space-3);
   font-family: var(--sans);
   font-size: 16px;
@@ -140,6 +168,7 @@
 }
 .cm-lp-bullet {
   display: inline-block;
+  font-size: var(--lp-base);
   width: 1.4em;
   text-indent: 0;
   padding-left: 0.3em;
@@ -148,21 +177,19 @@
 }
 .cm-lp-num {
   display: inline-block;
+  font-size: var(--lp-base);
   min-width: 1.4em;
   text-indent: 0;
   white-space: pre;
 }
 /* Same column as the rendered list: 1.4em per level, wrapped lines aligned. */
 .block-cm .cm-line.cm-lp-li {
-  padding-left: calc(var(--lp-depth) * 1.4em);
-  text-indent: -1.4em;
+  padding-left: calc(var(--lp-depth) * 1.4 * var(--lp-base));
+  text-indent: calc(-1.4 * var(--lp-base));
 }
 .block-cm .cm-line.cm-lp-li-task {
-  padding-left: calc(var(--lp-depth) * 1.4em - 1.2em);
+  padding-left: calc((var(--lp-depth) * 1.4 - 1.2) * var(--lp-base));
   text-indent: 0;
-}
-.block-cm .cm-line.cm-lp-li-gap {
-  padding-top: 0.2em;
 }
 .cm-lp-image {
   max-width: 100%;
@@ -208,20 +235,21 @@
 /* Needs .cm-line in the selector to beat the `padding: 0` reset above. */
 .block-cm .cm-line.cm-lp-quote {
   border-left: 3px solid var(--accent-border);
-  padding: 0 1em;
+  padding: 0 var(--lp-base);
   background: var(--surface-2);
   color: var(--text-subtle);
   font-style: italic;
 }
-
 /* First and last quoted lines carry the <blockquote>'s vertical padding. */
-.block-cm .cm-content > .cm-lp-quote:first-child,
-.block-cm .cm-line:not(.cm-lp-quote) + .cm-line.cm-lp-quote {
-  padding-top: 0.4em;
+.block-cm .cm-line.cm-lp-quote-start {
+  padding-top: calc(0.4 * var(--lp-base));
 }
-.block-cm .cm-content > .cm-lp-quote:last-child,
-.block-cm .cm-line.cm-lp-quote:has(+ .cm-line:not(.cm-lp-quote)) {
-  padding-bottom: 0.4em;
+.block-cm .cm-line.cm-lp-quote-end {
+  padding-bottom: calc(0.4 * var(--lp-base));
+}
+.cm-lp-gap-quote {
+  background: var(--surface-2);
+  border-left: 3px solid var(--accent-border);
 }
 
 /* Fenced code, matching .block-rendered pre. */
@@ -278,7 +306,6 @@
 
 .block-row--selected .block {
   background: var(--accent-bg);
-  box-shadow: 0 0 0 1px var(--accent-border), 0 0 0 3px var(--accent-bg);
 }
 
 /* No extra gap above: the prompt sits where the block it creates will land,

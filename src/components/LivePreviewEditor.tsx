@@ -3,7 +3,7 @@ import { wikiLinkMarkdown } from "../lib/wikiLinks";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import type { ChangeSpec } from "@codemirror/state";
-import { EditorView, keymap, placeholder } from "@codemirror/view";
+import { EditorView, keymap, } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
@@ -214,6 +214,8 @@ type Props = {
   wikiTitles?: readonly string[];
   /** This block's position, used to claim a pending multi-block-paste caret. */
   index: number;
+  /** Show the raw markdown (used by the popover source editor). */
+  source?: boolean;
   text: string;
   /** Caret offset requested by the click that activated this block. */
   pendingCaretRef: { current: number | null };
@@ -499,7 +501,7 @@ export function LivePreviewEditor(props: Props) {
         extensions: [
           history(),
           markdown({ base: markdownLanguage, extensions: [GFM, wikiLinkMarkdown] }),
-          livePreview,
+          cb.current.source ? [] : livePreview,
           wikiCompletion(() => cb.current.wikiTitles ?? []),
           EditorState.phrases.of({ Completions: t("wiki.suggestions") }),
           selectionToolbarWatcher((rect) => setToolbarRect(rect)),
@@ -520,7 +522,6 @@ export function LivePreviewEditor(props: Props) {
               },
             });
           }),
-          placeholder(t("block.placeholder")),
           EditorView.lineWrapping,
           keymap.of([
             { key: "Enter", run: handleEnter },

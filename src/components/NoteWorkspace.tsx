@@ -33,6 +33,8 @@ export function NoteWorkspace(props: {
     <>
       <div class="note-stage">
         <div class="content-area" onClick={props.onCanvasClick}>
+          {props.children}
+          {/* Below the editor, so it can vanish on the first save without moving the text. */}
           {isFirstNote && onCreateFirstNote && (
             <NotesEmptyState
               noteCount={0}
@@ -41,7 +43,6 @@ export function NoteWorkspace(props: {
               onImportMarkdown={props.onImportMarkdown}
             />
           )}
-          {props.children}
           {!isFirstNote && (
             <BacklinksPanel noteId={props.activeId} notes={notes} onOpenNote={props.onOpenNote} />
           )}

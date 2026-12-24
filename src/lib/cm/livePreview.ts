@@ -1,8 +1,8 @@
 import { Decoration, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
-import { RangeSet } from "@codemirror/state";
-import type { Range } from "@codemirror/state";
+import { RangeSet, StateField } from "@codemirror/state";
+import type { EditorState, Range } from "@codemirror/state";
 
 // Live preview: the markdown source stays the document, but the syntax markers
 // (#, **, `, [](), >, list bullets) are always hidden and the text they wrap is
@@ -70,6 +70,72 @@ class ImageWidget extends WidgetType {
     return img;
   }
 }
+
+// The space the rendered view leaves between two neighbouring elements. A
+// block widget rather than line padding, so a <pre> background isn't stretched.
+class GapWidget extends WidgetType {
+  readonly em: number;
+  readonly quote: boolean;
+  constructor(em: number, quote: boolean) {
+    super();
+    this.em = em;
+    this.quote = quote;
+  }
+  eq(other: GapWidget): boolean {
+    return other.em === this.em && other.quote === this.quote;
+  }
+  toDOM(): HTMLElement {
+    const gap = document.createElement("div");
+    gap.className = this.quote ? "cm-lp-gap cm-lp-gap-quote" : "cm-lp-gap";
+    gap.style.height = `calc(var(--lp-base) * ${this.em})`;
+    return gap;
+  }
+}
+
+// Vertical margins of markdown.css, in multiples of the body font size.
+const HEADING_SCALE = [1.9, 1.5, 1.25, 1.1, 1, 1];
+function margins(name: string, parent: string): [number, number] {
+  const heading = /^ATXHeading([1-6])$/.exec(name);
+  if (heading) {
+    const scale = HEADING_SCALE[Number(heading[1]) - 1];
+    return [0.7 * scale, 0.3 * scale];
+  }
+  if (name === "ListItem") return [0.2, 0.2];
+  if (name === "Blockquote") return [0.5, 0.5];
+  if (name === "FencedCode") return [0.5, 0.5];
+  if (name === "Paragraph" && parent === "Blockquote") return [0.3, 0.3];
+  return [0.4, 0.4];
+}
+
+function buildGaps(state: EditorState): DecorationSet {
+  const gaps: Range<Decoration>[] = [];
+  syntaxTree(state).iterate({
+    enter: (node) => {
+      // A tight list item's text has no element of its own, so nothing
+      // inside an item is spaced; only siblings elsewhere are.
+      if (node.name !== "Document" && node.name !== "Blockquote" && !/List$/.test(node.name)) return;
+      let previous: string | null = null;
+      for (let child = node.node.firstChild; child; child = child.nextSibling) {
+        if (/Mark$/.test(child.name)) continue;
+        if (previous) {
+          const em = Math.max(margins(previous, node.name)[1], margins(child.name, node.name)[0]);
+          const from = state.doc.lineAt(child.from).from;
+          const quote = node.name === "Blockquote";
+          gaps.push(Decoration.widget({ widget: new GapWidget(Number(em.toFixed(3)), quote), block: true, side: -1 }).range(from));
+        }
+        previous = child.name;
+      }
+    },
+  });
+  return Decoration.set(gaps, true);
+}
+
+// Block widgets have to come from a state field, not a view plugin.
+const gapField = StateField.define<DecorationSet>({
+  create: buildGaps,
+  update: (value, tr) => (tr.docChanged || syntaxTree(tr.state) !== syntaxTree(tr.startState) ? buildGaps(tr.state) : value),
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 // Collapses a range to nothing (hides the marker).
 const hide = Decoration.replace({});
@@ -143,6 +209,19 @@ function buildDecorations(view: EditorView): Built {
         }
       }
 
+      if (name === "WikiLink") {
+        const raw = doc.sliceString(node.from, node.to);
+        const pipe = raw.indexOf("|");
+        conceal(hide, node.from, node.from + (pipe < 0 ? 2 : pipe + 1));
+        conceal(hide, node.to - 2, node.to);
+        decos.push(Decoration.mark({ class: "cm-lp-link" }).range(node.from, node.to));
+        return false;
+      }
+      if (name === "Escape") {
+        conceal(hide, node.from, node.from + 1);
+        return;
+      }
+
       // Inline emphasis / code / strike / link: style the content span.
       const contentClass = CONTENT_CLASS[name];
       if (contentClass) {
@@ -155,15 +234,24 @@ function buildDecorations(view: EditorView): Built {
         return;
       }
       // Link scaffolding: "[", "]", "(", ")" and the URL itself.
-      if (name === "LinkMark" || name === "URL") {
+      // A bare URL is its own visible text, so only hide one inside a link.
+      if (name === "LinkMark" || (name === "URL" && /^(Link|Image)$/.test(node.node.parent?.name ?? ""))) {
         if (node.to > node.from) conceal(hide, node.from, node.to);
         return;
       }
 
-      // Blockquote: border the line, hide the ">".
+      // Blockquote: border every line (lazy continuations included).
+      if (name === "Blockquote") {
+        const first = doc.lineAt(node.from).number;
+        const last = doc.lineAt(node.to).number;
+        for (let n = first; n <= last; n += 1) {
+          const edge = `${n === first ? " cm-lp-quote-start" : ""}${n === last ? " cm-lp-quote-end" : ""}`;
+          decos.push(Decoration.line({ class: `cm-lp-quote${edge}` }).range(doc.line(n).from));
+        }
+        return;
+      }
+      // ...and hide the ">".
       if (name === "QuoteMark") {
-        const line = doc.lineAt(node.from);
-        decos.push(Decoration.line({ class: "cm-lp-quote" }).range(line.from));
         let to = node.to;
         if (doc.sliceString(to, to + 1) === " ") to += 1;
         conceal(hide, node.from, to);
@@ -187,10 +275,7 @@ function buildDecorations(view: EditorView): Built {
           if (node.from > line.from) conceal(hide, line.from, node.from);
           decos.push(
             Decoration.line({
-              class: `cm-lp-li${isTask ? " cm-lp-li-task" : ""}${
-                // Rendered lists only space siblings, not a parent and its first child.
-                node.node.parent?.prevSibling?.name === "ListItem" ? " cm-lp-li-gap" : ""
-              }`,
+              class: isTask ? "cm-lp-li cm-lp-li-task" : "cm-lp-li",
               attributes: { style: `--lp-depth:${depth}` },
             }).range(line.from),
           );
@@ -244,6 +329,7 @@ const plugin = ViewPlugin.fromClass(
 );
 
 export const livePreview = [
+  gapField,
   plugin,
   EditorView.atomicRanges.of((view) => view.plugin(plugin)?.atomic ?? RangeSet.empty),
   // Toggle a task checkbox on click: flip the " "/"x" inside its "[ ]" marker.

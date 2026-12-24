@@ -518,7 +518,6 @@ export function NotePane(props: {
           t={t}
         >
           <BlockEditor
-            isFirstNote={notes.length === 0}
             titleInputRef={session.titleInputRef}
             title={title}
             onTitleChange={session.setTitle}

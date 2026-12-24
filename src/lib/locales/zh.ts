@@ -73,12 +73,9 @@ export const zh: Record<BaseTranslationKey, Entry> = {
 
   "block.clickToEdit": "点击编辑",
   "block.startFirstNote": "开始输入以创建第一篇笔记",
-  "block.clickToStart": "点击开始输入...",
-  "block.placeholder": "在此输入...",
 
   "blockEditor.insertBelow": "在下方添加块",
   "blockEditor.addNewBlock": "添加新块",
-  "blockEditor.addBlockPrompt": "+ 点击添加文本",
   "blockEditor.dragToReorder": "拖动以重新排序",
   "blockEditor.fileTooLarge": (params) => `"${params.name}" 太大，无法添加（最大 4MB）`,
 

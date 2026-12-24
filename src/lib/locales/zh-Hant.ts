@@ -70,12 +70,9 @@ export const zhHant: Record<BaseTranslationKey, Entry> = {
 
   "block.clickToEdit": "點選編輯",
   "block.startFirstNote": "開始輸入以建立第一篇筆記",
-  "block.clickToStart": "點選開始輸入...",
-  "block.placeholder": "在此輸入...",
 
   "blockEditor.insertBelow": "在下方新增區塊",
   "blockEditor.addNewBlock": "新增新區塊",
-  "blockEditor.addBlockPrompt": "+ 點選新增文字",
   "blockEditor.dragToReorder": "拖動以重新排序",
   "blockEditor.fileTooLarge": (params) => `"${params.name}" 太大，無法新增（最大 4MB）`,
 
