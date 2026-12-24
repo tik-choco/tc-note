@@ -16,6 +16,7 @@ import { isMermaidBlock } from "../lib/mermaidDetect";
 import { isBibtexBlock, type BibtexEntry } from "../lib/bibtex";
 import type { PastePayload } from "../lib/blocks";
 import { sourceOffsetFromRendered } from "../lib/clickOffset";
+import { hasSetextHeading, restoreEmptyNestedBullet } from "../lib/setextHeading";
 import { useT } from "../hooks/useAppSettings";
 
 const md = new Marked(
@@ -48,6 +49,7 @@ let currentCitekeys: Set<string> = new Set();
 // post-hoc string replace on the rendered HTML) so it can't accidentally
 // match inside tag attributes, URLs, or code spans.
 md.use({
+  walkTokens: restoreEmptyNestedBullet,
   extensions: [
     wikiLinkRendering,
     {
@@ -144,7 +146,7 @@ function renderBlockHtml(block: string, bibliography: Map<string, BibtexEntry>):
 function needsSourcePopover(text: string, bibliography: Map<string, BibtexEntry>): boolean {
   if (text.trim() === "") return false;
   if (isTableMarkdown(text) || isMermaidBlock(text) || isBibtexBlock(text)) return true;
-  if (/^.+\n {0,3}(=+|-+)\s*$/m.test(text)) return true; // setext heading
+  if (hasSetextHeading(md, text)) return true;
   if (/<[a-zA-Z!/][^>\n]*>|&#?\w+;/.test(text.replace(/```[\s\S]*?```|`[^`\n]*`|<https?:[^>]*>/g, ""))) return true;
   return /class="katex|<hr|<table/.test(renderBlockHtml(text, bibliography));
 }
