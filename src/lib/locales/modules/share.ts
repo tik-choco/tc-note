@@ -97,10 +97,6 @@ export const shareStrings = {
     ja: "アイコンを解除", en: "Remove icon", zh: "移除图标", zhHant: "移除圖示", es: "Quitar icono",
     fr: "Retirer l’icône", de: "Symbol entfernen", ko: "아이콘 제거", pt: "Remover ícone",
   },
-  "share.today": {
-    ja: "今日", en: "Today", zh: "今天", zhHant: "今天", es: "Hoy",
-    fr: "Aujourd’hui", de: "Heute", ko: "오늘", pt: "Hoje",
-  },
   "share.aiQuestion": {
     ja: "質問", en: "Ask a question", zh: "提问", zhHant: "提問", es: "Pregunta",
     fr: "Question", de: "Frage", ko: "질문", pt: "Pergunta",

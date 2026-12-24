@@ -523,7 +523,7 @@ export function FileTree(props: FileTreeProps) {
     const name = node.name || t("files.untitled");
     const active = doc !== null && doc.ref === activeRef;
     // A single click also selects; that is already shown as the open note.
-    const selected = note ? selection.count > 1 && selection.selectedIds.has(note.note.id) : undefined;
+    const selected = note ? (selection.count > 1 || !active) && selection.selectedIds.has(note.note.id) : undefined;
     const score = doc && Object.hasOwn(props.scores, doc.ref) ? props.scores[doc.ref] : null;
     const date = score ? new Date(score.at) : null;
     const targetId = folder ? folder.folder.id : node.parentId;

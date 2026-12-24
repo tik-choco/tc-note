@@ -527,7 +527,7 @@ export function App() {
   // not in Sidebar, because the bulk actions it enables are the same note
   // mutations the single-note handlers above already own.
   const existingNoteIds = useMemo(() => new Set(notes.map((n) => n.id)), [notes]);
-  const noteSelection = useNoteSelection(existingNoteIds);
+  const noteSelection = useNoteSelection(existingNoteIds, activeRef ?? null);
 
   function notesInFolder(folderId: string): NoteMeta[] {
     return searched.filter((n) => n.folderId === folderId);
@@ -1191,7 +1191,11 @@ export function App() {
         onQueryChange={setQuery}
         searchInputRef={searchInputRef}
         onFullSearch={() => setSearchMode("full")}
-        onOpen={(ref, options) => void openDoc(ref, options)}
+        onOpen={(ref, options) => {
+          // An open share panel follows the page picked here.
+          setShare((current) => current && (fileIdOf(ref) ? null : { ...current, target: { kind: "note", id: ref } }));
+          void openDoc(ref, options);
+        }}
         onNewNote={(folderId) => newNote(folderId)}
         onImport={(selected, folderId) => void handleImportFiles(selected, folderId)}
         onShare={(target, anchor) => setShare({ target, anchor })}

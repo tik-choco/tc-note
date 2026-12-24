@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { blockDates, dateTone, shortDate } from "../blockDates";
+import { blockDates, carryDates, dateTone, shortDate } from "../blockDates";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -27,6 +27,14 @@ describe("blockDates", () => {
     vi.setSystemTime(100);
     expect(blockDates(["new"], [])).toEqual([100]);
     expect(blockDates([], [])).toEqual([]);
+  });
+});
+
+describe("carryDates", () => {
+  it("keeps the dates of untouched blocks through edits, insertions and moves", () => {
+    expect(carryDates(["A", "B", "C"], [1, 2, 3], ["A", "B!", "C"], 9)).toEqual([1, 9, 3]);
+    expect(carryDates(["A", "B", "C"], [1, 2, 3], ["C", "", "A", "B"], 9)).toEqual([3, 9, 1, 2]);
+    expect(carryDates(["x", "x"], [1, 2], ["x", "x", "x"], 9)).toEqual([1, 2, 9]);
   });
 });
 

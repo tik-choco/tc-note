@@ -10,6 +10,24 @@ import { subscribeNoteChanges } from "../lib/noteChanges";
 const AUTOSAVE_DELAY_MS = 800;
 const SAVED_INDICATOR_MS = 2000;
 const TITLE_MAX_LEN = 80;
+const LINK_UPDATE_WAIT_MS = 1000;
+
+// Last link update of each note, so that quick successive renames apply in order.
+const linkUpdates = new Map<string, Promise<void>>();
+
+function updateLinks(id: string, oldTitle: string, newTitle: string): Promise<void> {
+  const update = (linkUpdates.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    const note = listNotes().find((item) => item.id === id);
+    if (!note) return;
+    const body = await loadNote(id);
+    const rewritten = rewriteWikiLinks(body, oldTitle, newTitle);
+    if (rewritten !== body) await saveNote(id, note.title, rewritten, note);
+  });
+  linkUpdates.set(id, update);
+  const forget = () => { if (linkUpdates.get(id) === update) linkUpdates.delete(id); };
+  update.then(forget, forget);
+  return update;
+}
 
 /** Whether the title merely repeats the first line, and so should follow it.
  * Daily and weekly notes are found by their date, which must stay put. */
@@ -155,12 +173,16 @@ export function useNoteSession(notes: NoteMeta[], setNotes: (n: NoteMeta[]) => v
           setContent(updated);
           setBlocksSnapshot(splitBlocks(updated));
         }
-        const results = await Promise.allSettled(index.filter((note) => note.id !== id).map(async (note) => {
-          const body = await loadNote(note.id);
-          const rewritten = rewriteWikiLinks(body, previous.title, effectiveTitle);
-          if (rewritten !== body) await saveNote(note.id, note.title, rewritten, note);
-        }));
-        if (results.some((result) => result.status === "rejected")) onLinkUpdateFailed?.();
+        const updates = Promise.allSettled(index.filter((note) => note.id !== id)
+          .map((note) => updateLinks(note.id, previous.title, effectiveTitle)))
+          .then((results) => {
+            if (results.some((result) => result.status === "rejected")) onLinkUpdateFailed?.();
+            setNotes(listNotes());
+          });
+        // While peers are connected, a body missing on this device is awaited
+        // from them, possibly forever. Every save and note switch queues behind
+        // this one, so the rest of the updates finish in the background.
+        await Promise.race([updates, new Promise((resolve) => setTimeout(resolve, LINK_UPDATE_WAIT_MS))]);
       }
       // Land the note in its intended folder on its first save (see
       // pendingFolderRef) before we read the list back, so it appears filed.

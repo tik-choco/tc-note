@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { blockDates } from "../lib/blockDates";
+import { useEffect, useReducer, useRef } from "preact/hooks";
+import { blockDates, carryDates } from "../lib/blockDates";
 import { splitBlocks } from "../lib/blocks";
 import { subscribeNoteChanges } from "../lib/noteChanges";
 import { listVersions, loadVersion } from "../lib/noteHistory";
@@ -14,9 +14,16 @@ export function useBlockDates(noteId: string, blocks: string[], enabled: boolean
     previousBlocks.current.length !== blocks.length || blocks.some((block, index) => block !== previousBlocks.current[index])
   )) previousBlocks.current = blocks;
   const snapshot = previousBlocks.current;
-  const [result, setResult] = useState<{ noteId: string; blocks: string[]; dates: number[] } | null>(null);
+  const [, rerender] = useReducer((count: number) => count + 1, 0);
 
-  useLayoutEffect(() => setResult(null), [noteId, enabled]);
+  // Carried over to every edit, so the dates never blink out while the
+  // history is read again.
+  const shown = useRef<{ noteId: string; blocks: string[]; dates: number[] } | null>(null);
+  if (!enabled || shown.current?.noteId !== noteId) shown.current = null;
+  else if (shown.current.blocks !== snapshot) {
+    const { blocks: before, dates } = shown.current;
+    shown.current = { noteId, blocks: snapshot, dates: carryDates(before, dates, snapshot, Date.now()) };
+  }
 
   useEffect(() => {
     if (!enabled || !noteId) return;
@@ -46,13 +53,19 @@ export function useBlockDates(noteId: string, blocks: string[], enabled: boolean
         versions.push({ at, blocks: body.status === "fulfilled" ? body.value : [] });
         if (body.status === "rejected") break;
       }
-      setResult({ noteId, blocks: snapshot, dates: blockDates(snapshot, versions) });
+      const newest = versions[0]?.at;
+      const carried = shown.current?.dates;
+      // An edit that is not saved yet is newer than the newest version.
+      const dates = blockDates(snapshot, versions).map((at, index) =>
+        at === newest && carried ? Math.max(at, carried[index]) : at);
+      shown.current = { noteId, blocks: snapshot, dates };
+      rerender(undefined);
     }
 
     function schedule() {
       clearTimeout(timer);
       const request = ++generation;
-      timer = setTimeout(() => void update(request), REFRESH_DELAY);
+      timer = setTimeout(() => void update(request), shown.current ? REFRESH_DELAY : 0);
     }
 
     schedule();
@@ -64,5 +77,5 @@ export function useBlockDates(noteId: string, blocks: string[], enabled: boolean
     };
   }, [noteId, snapshot, enabled, cache]);
 
-  return enabled && result?.noteId === noteId && result.blocks === snapshot ? result.dates : null;
+  return shown.current?.dates ?? null;
 }

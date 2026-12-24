@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import {
   applyNoteRowClick,
   EMPTY_NOTE_SELECTION,
+  followOpenNote,
   noteDragIds,
   pruneNoteSelection,
   type NoteSelectionState,
@@ -36,7 +37,7 @@ export interface NoteSelection {
   clear: () => void;
 }
 
-export function useNoteSelection(existingIds: ReadonlySet<string>): NoteSelection {
+export function useNoteSelection(existingIds: ReadonlySet<string>, openId: string | null): NoteSelection {
   const [state, setState] = useState<NoteSelectionState>(EMPTY_NOTE_SELECTION);
 
   // A note deleted (here or by a sibling tab) must not linger in the selection
@@ -45,6 +46,10 @@ export function useNoteSelection(existingIds: ReadonlySet<string>): NoteSelectio
   useEffect(() => {
     setState((prev) => pruneNoteSelection(prev, existingIds));
   }, [existingIds]);
+
+  useEffect(() => {
+    setState((prev) => followOpenNote(prev, openId));
+  }, [openId]);
 
   // Escape clears, matching block selection in the editor. Registered once and
   // updating through the functional setter, so it never holds a stale set.
@@ -76,13 +81,14 @@ export function useNoteSelection(existingIds: ReadonlySet<string>): NoteSelectio
         listId,
         orderedIds,
         id,
+        openId,
         shiftKey: modifiers.shiftKey,
         toggleKey: modifiers.ctrlKey || modifiers.metaKey,
       });
       setState(result.state);
       return result.open;
     },
-    [state],
+    [state, openId],
   );
 
   const dragIds = useCallback((id: string) => noteDragIds(state, id), [state]);

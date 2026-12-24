@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyNoteRowClick,
   EMPTY_NOTE_SELECTION,
+  followOpenNote,
   noteDragIds,
   pruneNoteSelection,
   type NoteSelectionState,
@@ -121,5 +122,30 @@ describe("pruneNoteSelection", () => {
     const pruned = pruneNoteSelection(state, new Set(["a"]));
     expect(selected(pruned)).toEqual(["a"]);
     expect(pruned.anchor).toBeNull();
+  });
+});
+
+describe("ranges from the open note", () => {
+  const shift = (state: NoteSelectionState, id: string, openId: string | null) =>
+    applyNoteRowClick(state, { listId: LIST, orderedIds: IDS, id, openId, shiftKey: true, toggleKey: false });
+
+  it("starts at the open note when no row was clicked, and stays anchored there", () => {
+    const first = shift(EMPTY_NOTE_SELECTION, "d", "b");
+    expect(first.open).toBe(false);
+    expect(selected(first.state)).toEqual(["b", "c", "d"]);
+    expect(selected(shift(first.state, "a", "b").state)).toEqual(["a", "b"]);
+  });
+
+  it("prefers the clicked row, and ignores an open note outside the list", () => {
+    expect(selected(shift(click(EMPTY_NOTE_SELECTION, "c").state, "d", "a").state)).toEqual(["c", "d"]);
+    expect(selected(shift(EMPTY_NOTE_SELECTION, "d", "elsewhere").state)).toEqual(["d"]);
+  });
+
+  it("forgets a lone clicked row once another note is open, but keeps a range", () => {
+    const lone = click(EMPTY_NOTE_SELECTION, "b").state;
+    expect(followOpenNote(lone, "b")).toBe(lone);
+    expect(followOpenNote(lone, "e")).toBe(EMPTY_NOTE_SELECTION);
+    const range = click(lone, "d", { shift: true }).state;
+    expect(followOpenNote(range, "e")).toBe(range);
   });
 });

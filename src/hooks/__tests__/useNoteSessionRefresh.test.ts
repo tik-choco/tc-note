@@ -246,3 +246,23 @@ describe("wiki link persistence", () => {
     expect(renderSession().content).toBe("See [[Renamed|the note]].");
   });
 });
+
+it("opens another note after a rename while a third note's body never arrives", async () => {
+  const [template] = storedNotes;
+  storedNotes = [template, { ...template, id: "other", title: "Other" }, { ...template, id: "missing", title: "Missing" }];
+  persistence.loadNote.mockImplementation((id: string) =>
+    id === "missing" ? new Promise<string>(() => {}) : Promise.resolve(id === "other" ? "see [[Title]]" : body));
+  persistence.saveNote.mockImplementation(async (id: string, title: string, markdown: string) => {
+    const note = { ...template, id, title, cid: markdown };
+    storedNotes = storedNotes.map((item) => (item.id === id ? note : item));
+    return note;
+  });
+  const session = await openNote();
+  session.setTitle("Renamed");
+  const opened = renderSession().openNote("other");
+  await vi.advanceTimersByTimeAsync(1500);
+
+  await expect(Promise.race([opened, Promise.resolve("still waiting")])).resolves.toBe(true);
+  expect(renderSession().activeId).toBe("other");
+  expect(persistence.saveNote).toHaveBeenCalledWith("other", "Other", "see [[Renamed]]", expect.anything());
+});

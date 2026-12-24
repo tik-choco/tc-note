@@ -26,6 +26,9 @@ export interface NoteRowClick {
   /** That list's note ids, in display order. */
   orderedIds: readonly string[];
   id: string;
+  /** The note open in the editor: what a range is measured from while no row
+   * has been clicked, since it is the row the list highlights. */
+  openId?: string | null;
   /** Extend the selection from the anchor to this row. */
   shiftKey: boolean;
   /** Ctrl (Cmd on macOS): add/remove this row without disturbing the rest. */
@@ -44,20 +47,21 @@ export function applyNoteRowClick(
   state: NoteSelectionState,
   click: NoteRowClick,
 ): NoteRowClickResult {
-  const { listId, orderedIds, id, shiftKey, toggleKey } = click;
+  const { listId, orderedIds, id, openId, shiftKey, toggleKey } = click;
   const index = orderedIds.indexOf(id);
 
   if (shiftKey && index >= 0) {
-    const anchorIndex =
-      state.anchor && state.anchor.listId === listId ? orderedIds.indexOf(state.anchor.id) : -1;
-    // Nothing to measure from — the very first click of the session, or an
-    // anchor set in another section (or on a row since filtered out by the
-    // search box). Select just this row so the *next* Shift+click has an
+    let anchor = state.anchor?.listId === listId && orderedIds.includes(state.anchor.id) ? state.anchor : null;
+    if (!anchor && openId && orderedIds.includes(openId)) anchor = { listId, id: openId };
+    // Nothing to measure from — no open note in this list, and either no click
+    // yet or an anchor set in another section (or on a row since filtered out
+    // by the search box). Select just this row so the *next* Shift+click has an
     // anchor, but still don't open it: the user asked to select, not to
     // navigate.
-    if (anchorIndex < 0) {
+    if (!anchor) {
       return { state: { ids: new Set([id]), anchor: { listId, id } }, open: false };
     }
+    const anchorIndex = orderedIds.indexOf(anchor.id);
     const [lo, hi] = anchorIndex <= index ? [anchorIndex, index] : [index, anchorIndex];
     const range = orderedIds.slice(lo, hi + 1);
     // Ctrl+Shift+click keeps what was already selected and adds the range
@@ -65,7 +69,7 @@ export function applyNoteRowClick(
     // way the anchor stays put, so sweeping the far end back and forth
     // re-measures from the same row rather than creeping along the list.
     const ids = toggleKey ? new Set([...state.ids, ...range]) : new Set(range);
-    return { state: { ids, anchor: state.anchor }, open: false };
+    return { state: { ids, anchor }, open: false };
   }
 
   if (toggleKey) {
@@ -77,6 +81,12 @@ export function applyNoteRowClick(
 
   // Plain click: collapse to this one row (so it becomes the anchor) and open it.
   return { state: { ids: new Set([id]), anchor: { listId, id } }, open: true };
+}
+
+/** Forgets a lone clicked row once another note is open, so the next range
+ * starts at the open note. A selection of several rows is kept. */
+export function followOpenNote(state: NoteSelectionState, openId: string | null): NoteSelectionState {
+  return state.ids.size > 1 || !state.anchor || state.anchor.id === openId ? state : EMPTY_NOTE_SELECTION;
 }
 
 /** Ids a drag started on `id` should carry: the whole selection when the

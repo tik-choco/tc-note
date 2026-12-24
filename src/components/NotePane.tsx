@@ -424,8 +424,8 @@ export function NotePane(props: {
   const blockMarks = useMemo(() => {
     if (!dates) return null;
     const now = Date.now();
-    return dates.map((at) => ({ tone: dateTone(at, now), label: shortDate(at, now, language) ?? t("share.today") }));
-  }, [dates, language, t]);
+    return dates.map((at) => ({ tone: dateTone(at, now), label: shortDate(at, now, language) }));
+  }, [dates, language]);
 
   // --- what the app sees of this pane --------------------------------------
   const state: NotePaneState = {

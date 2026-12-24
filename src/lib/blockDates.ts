@@ -26,6 +26,17 @@ export function blockDates(current: string[], versions: BlockVersion[]): number[
   return dates;
 }
 
+/** Dates to show right after an edit: untouched blocks keep theirs, changed ones are from `now`. */
+export function carryDates(blocks: string[], dates: number[], next: string[], now: number): number[] {
+  const known = new Map<string, number[]>();
+  blocks.forEach((block, index) => {
+    const found = known.get(block);
+    if (found) found.push(dates[index]);
+    else known.set(block, [dates[index]]);
+  });
+  return next.map((block) => known.get(block)?.shift() ?? now);
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function dateTone(at: number, now: number): "today" | "recent" | "older" {

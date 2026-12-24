@@ -29,7 +29,7 @@ export function BlockEditor(props: {
   /** Icon control shown to the left of the title. */
   titleIcon?: ComponentChildren;
   /** When each block was last edited, parallel to `blocks`. */
-  blockMarks?: readonly { tone: string; label: string }[] | null;
+  blockMarks?: readonly { tone: string; label: string | null }[] | null;
   titleInputRef: Ref<HTMLInputElement>;
   title: string;
   onTitleChange: (title: string) => void;
