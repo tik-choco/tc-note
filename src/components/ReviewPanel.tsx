@@ -1,3 +1,4 @@
+import { setRevisedItem } from "../lib/dataRevisions";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { useT } from "../hooks/useAppSettings";
 import { useAiTaskQueue } from "../hooks/useAiTaskQueue";
@@ -184,7 +185,7 @@ export function ReviewPanel(props: {
   function handleRubricChange(id: string) {
     setRubricId(id);
     try {
-      localStorage.setItem(RUBRIC_STORAGE_KEY, id);
+      setRevisedItem(RUBRIC_STORAGE_KEY, id);
     } catch {
       // localStorage unavailable — the choice just won't persist.
     }

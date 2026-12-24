@@ -1,12 +1,16 @@
 import { cancelAiTask, dismissAiTask, getAiTasks } from '../aiTaskQueue'
+import { notifyDataEdit } from '../dataRevisions'
 import { isRecord } from '../localStore'
 import { createMistStore } from '../mistStore'
+import { nextTimestamp, validTimestamp } from '../vault/metadata'
 import { STORY_KINDS } from './study'
 import type { StoryKind, Study, StudyPoint } from './types'
 
 export interface StudyEntry {
   study: Study
   beforeTidy?: Study
+  /** Missing on trees saved before it was recorded; see `studyRevision`. */
+  updatedAt?: number
 }
 
 const isPage = (value: unknown): boolean => typeof value === 'number' && Number.isSafeInteger(value) && value > 0
@@ -41,15 +45,20 @@ function isStudy(value: unknown): value is Study {
     && isList(value.followUps, isString)
 }
 
-type StudyEntries = Record<string, StudyEntry>
+export type StudyEntries = Record<string, StudyEntry>
 
-function parseEntries(raw: unknown): StudyEntries {
+export function parseEntries(raw: unknown): StudyEntries {
   if (!isRecord(raw)) return {}
   return Object.fromEntries(Object.entries(raw).flatMap(([fileId, entry]) => {
     if (!isRecord(entry) || !isStudy(entry.study)) return []
     const beforeTidy = isStudy(entry.beforeTidy) && entry.beforeTidy.createdAt === entry.study.createdAt ? entry.beforeTidy : undefined
-    return [[fileId, { study: entry.study, beforeTidy }]]
+    return [[fileId, { study: entry.study, beforeTidy,
+      ...(validTimestamp(entry.updatedAt, Infinity) && { updatedAt: entry.updatedAt }) }]]
   }))
+}
+
+export function studyRevision({ study, updatedAt }: StudyEntry): number {
+  return updatedAt ?? (Date.parse(study.questions.at(-1)?.askedAt ?? study.createdAt) || 0)
 }
 
 // Trees cannot be combined, so keep the one that has answered more questions.
@@ -80,16 +89,19 @@ export function useStudy(fileId: string): Study | undefined {
   return useStudyEntry(fileId)?.study
 }
 
-export function updateStudyEntry(fileId: string, update: (current: StudyEntry | undefined) => StudyEntry | undefined): Promise<void> {
-  return studyStore.update(entries => {
+export async function updateStudyEntry(fileId: string, update: (current: StudyEntry | undefined) => StudyEntry | undefined): Promise<void> {
+  let edited = false
+  await studyStore.update(entries => {
     const current = entryOf(entries, fileId)
     const next = update(current)
     if (next === current) return entries
-    if (next) return { ...entries, [fileId]: next }
+    edited = true
+    if (next) return { ...entries, [fileId]: { ...next, updatedAt: nextTimestamp(current ? studyRevision(current) : 0) } }
     const updated = { ...entries }
     delete updated[fileId]
     return updated
   })
+  if (edited) notifyDataEdit()
 }
 
 export function undoTidy(fileId: string): Promise<void> {

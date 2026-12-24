@@ -9,7 +9,7 @@ const referencePattern = () => /tc-note-part:v1:([a-f0-9]{64}):([0-9]+)/g;
 const dataPattern = () => /data:[^\s<>"'()]+/gi;
 const keyFor = (id: string) => `tc-note:vault-part:${id.slice(2)}`;
 
-async function digest(bytes: Uint8Array): Promise<string> {
+export async function digest(bytes: Uint8Array): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
   return `f:${Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, "0")).join("")}`;
 }
@@ -53,6 +53,11 @@ export async function readPart(id: string): Promise<Uint8Array | null> {
   const bytes = await storage_get(cid);
   if (bytes.byteLength > MAX_PART || await digest(bytes) !== id) throw new Error("Invalid note part content");
   return bytes;
+}
+
+export function dropPart(id: string): void {
+  checkId(id);
+  localStorage.removeItem(keyFor(id));
 }
 
 export async function writePart(id: string, bytes: Uint8Array): Promise<void> {

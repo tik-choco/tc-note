@@ -72,7 +72,7 @@ export function stopSharingFolder(id: string, beforeRevoke?: (folder: Folder) =>
 // Rooms belong to folders, so a shared page lives alone in a folder of its own.
 // This device remembers which folders those are and lists only the page.
 const pageShares = createLocalStore<Record<string, string>>("tc-note:page-shares", raw =>
-  isRecord(raw) ? Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string")) : {});
+  isRecord(raw) ? Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string")) : {}, "entries");
 
 /** Folder id -> the note it was made for. */
 export const usePageShares = pageShares.use;

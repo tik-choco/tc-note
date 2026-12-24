@@ -47,7 +47,7 @@ import {
 import { addFile, fileKind, getFile, moveFile, removeFile, restoreFile, useNoteFiles, type NoteFile } from "./lib/noteFiles";
 import { useNoteIcons } from "./lib/noteIcons";
 import { moveFolder, sharedFolderFor, sharedPageOf } from "./lib/folderTree";
-import { studyTaskPrefix } from "./lib/study/store";
+import { deleteStudy, studyStore, studyTaskPrefix } from "./lib/study/store";
 import type { AiTask } from "./lib/aiTaskQueue";
 import { openPeriodic } from "./lib/periodicNotes";
 import { answerTaskPrefix, deleteReviews, reviewStore, reviewTaskKey, useReviewScores } from "./lib/score/store";
@@ -94,7 +94,7 @@ import {
 import "./app.css";
 
 const noManualShares = new Set<string>();
-const showDatesStore = createLocalStore<boolean>("tc-note:show-dates", raw => raw === true);
+const showDatesStore = createLocalStore<boolean>("tc-note:show-dates", raw => raw === true, "value");
 const NO_COLLAB: NotePaneState["collab"] = { status: "idle", peers: [], user: { name: "", color: "" } };
 
 function docExists(ref: DocRef): boolean {
@@ -292,13 +292,14 @@ export function App() {
     updatePanes(pruneTabs(panesRef.current, docExists));
   }, [notes, files, notePanes]);
 
-  // Reviews of files that are gone (kept until now so a deletion can be undone).
+  // Reviews and studies of files that are gone (kept until now so a deletion can be undone).
   useEffect(() => {
     reviewStore.load().then(async (history) => {
       for (const ref of Object.keys(history)) {
         const id = fileIdOf(ref);
         if (id && !getFile(id)) await deleteReviews(ref);
       }
+      for (const id of Object.keys(await studyStore.load())) if (!getFile(id)) await deleteStudy(id);
     }).catch((error) => console.warn("Could not clean up reviews", error));
   }, []);
 
@@ -312,7 +313,7 @@ export function App() {
   const activeRef = current?.ref ?? null;
   const activeFile = files.find((file) => file.id === fileIdOf(activeRef));
   const activePdf = activeFile && fileKind(activeFile) === "pdf" ? activeFile : undefined;
-  const paper = usePaperText(activePdf?.id ?? null);
+  const paper = usePaperText(activePdf?.id ?? null, activePdf?.cid);
   const [paperSelection, setPaperSelection] = useState<{ fileId: string; text: string; page: number | null } | null>(null);
   const [share, setShare] = useState<{ target: { kind: "note" | "folder"; id: string }; anchor: DOMRect } | null>(null);
   const [protectionAnchor, setProtectionAnchor] = useState<DOMRect | null>(null);

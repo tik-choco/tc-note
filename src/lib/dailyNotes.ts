@@ -16,7 +16,7 @@ export const templateSettings = createLocalStore<TemplateSettings>("tc-note:temp
   return isRecord(raw)
     ? { folderId: text(raw.folderId), daily: text(raw.daily), weekly: text(raw.weekly) }
     : { folderId: null, daily: null, weekly: null };
-});
+}, "value");
 
 function pad(value: number): string {
   return String(value).padStart(2, "0");

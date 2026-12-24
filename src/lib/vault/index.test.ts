@@ -7,10 +7,11 @@ type TransportOptions = {
 };
 
 const mocks = vi.hoisted(() => ({
-  options: null as null | { adapter: unknown; transport: () => unknown },
+  options: [] as { adapter: unknown; transport: () => unknown }[],
   transportOptions: null as TransportOptions | null,
   adapter: {},
-  controller: { getView: () => ({ lastSeq: 0 }) },
+  dataAdapter: { app: "tc-note-data" },
+  saveAppState: vi.fn(),
   currentNodeId: vi.fn(() => "shared-node"),
   createSharedMistNode: vi.fn(() => ({})),
   ensureMistNode: vi.fn(async () => ({})),
@@ -19,7 +20,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tik-choco/mistvault", () => ({
-  createVault: (options: typeof mocks.options) => { mocks.options = options; return mocks.controller; },
+  createVault: (options: (typeof mocks.options)[number]) => {
+    mocks.options.push(options);
+    return { getView: () => ({ lastSeq: 0, appEnabled: false }), subscribe: () => () => {} };
+  },
+  loadAppState: () => ({ enabled: true }),
+  saveAppState: mocks.saveAppState,
   createMistVaultTransport: (options: TransportOptions) => { mocks.transportOptions = options; return options; },
 }));
 vi.mock("@tik-choco/mistlib-web", () => ({ storage_add: mocks.storageAdd, storage_get: mocks.storageGet }));
@@ -27,17 +33,19 @@ vi.mock("../mistNode", () => ({
   currentNodeId: mocks.currentNodeId, createSharedMistNode: mocks.createSharedMistNode, ensureMistNode: mocks.ensureMistNode,
 }));
 vi.mock("./adapter", () => ({ createVaultAdapter: () => mocks.adapter }));
+vi.mock("./dataAdapter", () => ({ createDataVaultAdapter: () => mocks.dataAdapter }));
 
 describe("vault connection", () => {
   it("creates fresh shared handles lazily and initializes storage before use", async () => {
-    const { vault } = await import("./index");
-    expect(vault).toBe(mocks.controller);
-    expect(mocks.options?.adapter).toBe(mocks.adapter);
+    await import("./index");
+    expect(mocks.options.map(options => options.adapter)).toEqual([mocks.adapter, mocks.dataAdapter]);
+    // The vault was off for this app, so the data vault must not start on its own.
+    expect(mocks.saveAppState).toHaveBeenCalledWith("tc-note-data", { enabled: false });
     expect(mocks.currentNodeId).not.toHaveBeenCalled();
     expect(mocks.createSharedMistNode).not.toHaveBeenCalled();
     expect(mocks.ensureMistNode).not.toHaveBeenCalled();
 
-    mocks.options!.transport();
+    mocks.options[0].transport();
     const transport = mocks.transportOptions!;
     expect(mocks.createSharedMistNode).not.toHaveBeenCalled();
     expect(transport.createNode()).not.toBe(transport.createNode());

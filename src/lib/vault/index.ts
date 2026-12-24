@@ -1,7 +1,9 @@
-import { createMistVaultTransport, createVault } from "@tik-choco/mistvault";
+import { createMistVaultTransport, createVault, loadAppState, saveAppState } from "@tik-choco/mistvault";
 import { storage_add, storage_get } from "@tik-choco/mistlib-web";
 import { createSharedMistNode, currentNodeId, ensureMistNode } from "../mistNode";
 import { createVaultAdapter } from "./adapter";
+import { combineVaults } from "./combined";
+import { createDataVaultAdapter } from "./dataAdapter";
 import { INDEX_NOTES_KEY } from "./transfers";
 import { createNoteScopeVaults } from "./scopes";
 
@@ -21,9 +23,15 @@ const transportFor = () => createMistVaultTransport({
   storageGet,
 });
 
-export const vault = createVault({ adapter: createVaultAdapter(), transport: transportFor });
+const noteVault = createVault({ adapter: createVaultAdapter(), transport: transportFor });
+const dataAdapter = createDataVaultAdapter();
+// Someone who turned the vault off for this app must not start uploading files.
+const dataState = loadAppState(dataAdapter.app);
+const { appEnabled } = noteVault.getView();
+if (dataState.enabled !== appEnabled) saveAppState(dataAdapter.app, { ...dataState, enabled: appEnabled });
+export const vault = combineVaults(noteVault, createVault({ adapter: dataAdapter, transport: transportFor }));
 // Read an existing personal head once when upgrading a device with a cached watermark.
-if (vault.getView().lastSeq && !localStorage.getItem(INDEX_NOTES_KEY)) void vault.restoreNow();
+if (noteVault.getView().lastSeq && !localStorage.getItem(INDEX_NOTES_KEY)) void noteVault.restoreNow();
 
 let folderVaults: ReturnType<typeof createNoteScopeVaults> | undefined;
 const listeners = new Set<() => void>();

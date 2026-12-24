@@ -1,6 +1,7 @@
 import { departureKey, mergeFolderRemovals, parseDepartures, readDepartures, UNFILED_DEPARTURES } from "./folderDepartures";
 import { MIGRATIONS_KEY, migratingFolders } from "./vault/folderLifecycle";
 import { compare } from "./vault/merge";
+import { nextTimestamp } from "./vault/metadata";
 import { digest } from "lib0/hash/sha256";
 
 interface Identity { id: string; roomId?: string | null; createdAt?: number }
@@ -75,6 +76,19 @@ export function remapFolderJournals(aliases: ReadonlyMap<string, string>, folder
     const value = JSON.stringify(journal);
     if (value !== localStorage.getItem(key)) changes[key] = value;
   }
+  // Files and shared pages refer to folders too, and follow them to the new ID.
+  const refile = <T>(key: string, change: (value: T) => T | null) => {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return;
+    let next: T | null = null;
+    try { next = change(JSON.parse(raw) as T); } catch { /* An unreadable list has nothing to move. */ }
+    if (next !== null) changes[key] = JSON.stringify(next);
+  };
+  refile<{ folderId: string | null; createdAt: number; updatedAt?: number }[]>("tc-note:files", files =>
+    files.some(file => file.folderId && aliases.has(file.folderId)) ? files.map(file => file.folderId && aliases.has(file.folderId)
+      ? { ...file, folderId: mapId(file.folderId), updatedAt: nextTimestamp(file.updatedAt ?? file.createdAt) } : file) : null);
+  refile<Record<string, string>>("tc-note:page-shares", shares => Object.keys(shares).some(id => aliases.has(id))
+    ? Object.fromEntries(Object.entries(shares).map(([id, note]) => [mapId(id), note])) : null);
   const migrating = migratingFolders();
   if ([...aliases.keys()].some(id => migrating.has(id))) {
     changes[MIGRATIONS_KEY] = JSON.stringify([...new Set([...migrating].map(mapId))]);

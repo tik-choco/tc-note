@@ -81,6 +81,10 @@ export const pdfStrings = {
     ja: "読み込み中…", en: "Loading…", zh: "正在加载…", zhHant: "載入中…", es: "Cargando…",
     fr: "Chargement…", de: "Wird geladen…", ko: "불러오는 중…", pt: "Carregando…",
   },
+  "pdf.restoring": {
+    ja: "ファイルの中身を mistvault から取得しています。", en: "Getting the file’s contents from mistvault.", zh: "正在从 mistvault 获取文件内容。", zhHant: "正在從 mistvault 取得檔案內容。", es: "Obteniendo el contenido del archivo desde mistvault.",
+    fr: "Récupération du contenu du fichier depuis mistvault.", de: "Der Dateiinhalt wird aus mistvault abgerufen.", ko: "mistvault에서 파일 내용을 가져오는 중입니다.", pt: "Obtendo o conteúdo do arquivo do mistvault.",
+  },
   "pdf.openError": {
     ja: "ファイルを開けませんでした。", en: "Could not open the file.", zh: "无法打开文件。", zhHant: "無法開啟檔案。", es: "No se pudo abrir el archivo.",
     fr: "Impossible d’ouvrir le fichier.", de: "Datei konnte nicht geöffnet werden.", ko: "파일을 열 수 없습니다.", pt: "Não foi possível abrir o arquivo.",

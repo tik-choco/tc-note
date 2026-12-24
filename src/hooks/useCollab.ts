@@ -13,6 +13,7 @@ import { loadAppSettings } from "../lib/appSettings";
 import { translate } from "../lib/i18n";
 import { folderSync } from "../lib/folderSync";
 import { currentNodeId } from "../lib/mistNode";
+import { setRevisedItem } from "../lib/dataRevisions";
 
 const USER_KEY = "tc-note:collab-user";
 const PALETTE = ["#f97316", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#14b8a6"];
@@ -256,7 +257,7 @@ export function useCollab(params: UseCollabParams) {
   function updateUser(next: CollabUser) {
     const value = { name: clampUserName(next.name), color: normalizeColor(next.color) };
     setUser(value);
-    try { localStorage.setItem(USER_KEY, JSON.stringify(value)); } catch { /* Session-only identity. */ }
+    try { setRevisedItem(USER_KEY, JSON.stringify(value)); } catch { /* Session-only identity. */ }
     current.current?.setUser(value);
   }
   return { status, peers, blockIds, user, updateUser };

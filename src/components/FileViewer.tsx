@@ -30,10 +30,16 @@ export function FileViewer(props: FileViewerProps) {
   const kind = fileKind(props.file);
   const key = JSON.stringify([props.file.id, props.file.cid]);
 
+  // The key changes when the bytes arrive, which opens the file.
+  if (!props.file.cid && props.file.parts?.length) return <RestoringFile />;
   if (kind === "pdf") return <PdfView key={key} {...props} />;
   if (kind === "image") return <ImageView key={key} file={props.file} onError={props.onError} />;
   if (kind === "table") return <TableView key={key} file={props.file} onError={props.onError} />;
   return <UnsupportedFile onError={props.onError} />;
+}
+
+function RestoringFile() {
+  return <div class="file-viewer file-viewer-status" role="status">{useT()("pdf.restoring")}</div>;
 }
 
 function UnsupportedFile({ onError }: Pick<FileViewerProps, "onError">) {

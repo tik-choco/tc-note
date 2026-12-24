@@ -1,7 +1,9 @@
 import { useMemo } from "preact/hooks";
 import { cancelAiTask, getAiTasks } from "../aiTaskQueue";
+import { notifyDataEdit } from "../dataRevisions";
 import { isRecord } from "../localStore";
 import { createMistStore } from "../mistStore";
+import { compare } from "../vault/merge";
 import { validateAnswer, validateReview } from "./parse";
 import { BASE_SHARE, SCORE_RUBRICS, scoreReview, type RubricId, type SourceChecks } from "./score";
 import { STRUCTURE_IDS } from "./structure";
@@ -20,11 +22,10 @@ export interface StoredReview {
   answers: Record<string, ReviewAnswer>;
 }
 
-type ReviewHistory = Record<string, StoredReview[]>;
+export type ReviewHistory = Record<string, StoredReview[]>;
 
 const MAX_VERSIONS_PER_REF = 5;
 const MAX_VERSIONS = 80;
-const MAX_STORE_CHARS = 1_000_000;
 
 function isBooleanList(value: unknown, length: number): value is boolean[] {
   return Array.isArray(value) && value.length === length && value.every(item => typeof item === "boolean");
@@ -58,7 +59,7 @@ function readVersion(raw: unknown): StoredReview | null {
   };
 }
 
-function parseHistory(raw: unknown): ReviewHistory {
+export function parseHistory(raw: unknown): ReviewHistory {
   const entries: [string, StoredReview[]][] = [];
   if (isRecord(raw)) {
     for (const [ref, value] of Object.entries(raw)) {
@@ -70,14 +71,32 @@ function parseHistory(raw: unknown): ReviewHistory {
   return Object.fromEntries(entries);
 }
 
-function mergeHistory(stored: ReviewHistory, legacy: ReviewHistory): ReviewHistory {
-  const next = { ...stored };
+const sortVersions = (versions: StoredReview[]) => [...versions].sort((a, b) => b.at - a.at || compare(a.id, b.id));
+
+type Answers = StoredReview["answers"];
+
+/** Gives the same result whichever side is `a`, so that devices settle on one history. */
+export function mergeReviews(a: ReviewHistory, b: ReviewHistory): ReviewHistory {
+  return mergeHistory(a, b, (first, second) => {
+    const result = { ...first, ...second };
+    for (const key of Object.keys(first)) {
+      if (Object.hasOwn(second, key) && compare(answerOrder(first[key]), answerOrder(second[key])) > 0) result[key] = first[key];
+    }
+    return result;
+  });
+}
+
+const answerOrder = ({ answer, evidence }: ReviewAnswer) => JSON.stringify([answer, evidence?.quote, evidence?.page]);
+
+function mergeHistory(stored: ReviewHistory, legacy: ReviewHistory,
+  mergeAnswers = (old: Answers, current: Answers): Answers => ({ ...old, ...current })): ReviewHistory {
+  const next = Object.fromEntries(Object.entries(stored).map(([ref, versions]) => [ref, sortVersions(versions)]));
   for (const [ref, old] of Object.entries(legacy)) {
     const versions = new Map(old.map(entry => [entry.id, entry]));
     for (const entry of versionsOf(stored, ref)) {
-      versions.set(entry.id, { ...entry, answers: { ...versions.get(entry.id)?.answers, ...entry.answers } });
+      versions.set(entry.id, { ...entry, answers: mergeAnswers(versions.get(entry.id)?.answers ?? {}, entry.answers) });
     }
-    next[ref] = [...versions.values()].sort((a, b) => b.at - a.at).slice(0, MAX_VERSIONS_PER_REF);
+    next[ref] = sortVersions([...versions.values()]).slice(0, MAX_VERSIONS_PER_REF);
   }
   return trimHistory(next);
 }
@@ -96,51 +115,53 @@ export function useReviewScores(): Record<string, { total: number; at: number }>
     [ref, { total: storedReviewScore(latest).total, at: latest.at }])), [history]);
 }
 
-/** Drops the oldest versions, past ones first, until `next` fits the limits. */
+/** Drops the oldest versions, past ones first, until `next` fits the limit. */
 function trimHistory(next: ReviewHistory, protectedId?: string): ReviewHistory {
   const candidates = Object.entries(next).flatMap(([ref, versions]) =>
     versions.flatMap(({ id, at }, index) => id === protectedId ? [] : [{ ref, id, at, latest: index === 0 }]));
-  candidates.sort((a, b) => Number(a.latest) - Number(b.latest) || a.at - b.at);
+  candidates.sort((a, b) => Number(a.latest) - Number(b.latest) || a.at - b.at || compare(b.id, a.id));
   let count = Object.values(next).reduce((sum, versions) => sum + versions.length, 0);
 
   for (const candidate of candidates) {
-    if (count <= MAX_VERSIONS && JSON.stringify(next).length <= MAX_STORE_CHARS) return next;
+    if (count <= MAX_VERSIONS) return next;
     const versions = next[candidate.ref].filter(({ id }) => id !== candidate.id);
     if (versions.length) next[candidate.ref] = versions;
     else delete next[candidate.ref];
     count--;
   }
-  if (JSON.stringify(next).length > MAX_STORE_CHARS) throw new Error("REVIEW_STORAGE_FULL");
   return next;
 }
 
-export function saveReview(ref: string, entry: StoredReview): Promise<void> {
-  return reviewStore.update(history =>
+export async function saveReview(ref: string, entry: StoredReview): Promise<void> {
+  await reviewStore.update(history =>
     trimHistory({ ...history, [ref]: [entry, ...versionsOf(history, ref)].slice(0, MAX_VERSIONS_PER_REF) }, entry.id));
+  notifyDataEdit();
 }
 
-export function saveReviewAnswer(ref: string, id: string, key: string, answer: ReviewAnswer): Promise<void> {
-  return reviewStore.update(history => {
+export async function saveReviewAnswer(ref: string, id: string, key: string, answer: ReviewAnswer): Promise<void> {
+  await reviewStore.update(history => {
     const versions = versionsOf(history, ref);
     if (!versions.some(entry => entry.id === id)) return history;
     return trimHistory({ ...history, [ref]: versions.map(entry => entry.id === id
       ? { ...entry, answers: { ...entry.answers, [key]: answer } }
       : entry) }, id);
   });
+  notifyDataEdit();
 }
 
 export const reviewTaskKey = (ref: string) => `score-review:${ref}`;
 export const answerTaskPrefix = (ref: string) => `score-answer:${JSON.stringify(ref)}:`;
 
-export function deleteReviews(ref: string): Promise<void> {
+export async function deleteReviews(ref: string): Promise<void> {
   // Cancel first, so that a review finishing meanwhile cannot be saved after the deletion.
   for (const task of getAiTasks()) {
     if (task.dedupeKey === reviewTaskKey(ref) || task.dedupeKey?.startsWith(answerTaskPrefix(ref))) cancelAiTask(task.id);
   }
-  return reviewStore.update(history => {
+  await reviewStore.update(history => {
     if (!Object.hasOwn(history, ref)) return history;
     const next = { ...history };
     delete next[ref];
     return next;
   });
+  notifyDataEdit();
 }
