@@ -205,6 +205,34 @@ describe("data vault", () => {
     expect(edited).toHaveBeenCalledTimes(4);
   });
 
+  it("reads a saved file again only when the provider has lost it", async () => {
+    const provider = new MemoryProvider();
+    await a.use(() => a.app.files.addFile(csv("a.csv", "a"), null));
+    const read = vi.spyOn(a.app.adapter.parts, "read");
+    const vault = createVault({ adapter: a.app.adapter, transport: provider, storage: a.storage });
+    vault.enable();
+    provider.advertise();
+    await vi.waitFor(async () => { await vault.saveNow(); expect(vault.getView().savedAt).toBeGreaterThan(0); });
+    expect(read).toHaveBeenCalled();
+
+    read.mockClear();
+    const { lastSeq } = vault.getView();
+    a.app.icons.setNoteIcon("note", "📝");
+    await vault.saveNow();
+    await vault.saveNow();
+    expect(vault.getView().lastSeq).toBe(lastSeq + 1);
+    expect(read).not.toHaveBeenCalled();
+
+    const heads = provider.heads.size;
+    const part = [...provider.heads].find(([, head]) => head.schema === "tc-vault/part/1")!;
+    provider.heads.delete(part[0]);
+    a.app.icons.setNoteIcon("note", "💡");
+    await vault.saveNow();
+    expect(read).toHaveBeenCalled();
+    expect(provider.heads.size).toBe(heads);
+    vault.dispose();
+  });
+
   it("goes through a real encrypted vault", async () => {
     const provider = new MemoryProvider();
     const file = await a.use(() => a.app.files.addFile(csv("a.csv", "through the vault"), null));

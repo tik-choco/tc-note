@@ -206,6 +206,8 @@ export function createDataVaultAdapter() {
     },
     subscribe: subscribeDataEdits,
     parts: {
+      // IDs are content hashes, so a part that is already uploaded need not be read again.
+      immutable: true,
       list(state) {
         const parts = new Map<string, number>();
         for (const file of state.files) {

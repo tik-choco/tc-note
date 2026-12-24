@@ -7,9 +7,9 @@ The vault controls in Settings run two encrypted checkpoints with the same code,
 | `tc-note` | `tc-note/vault/2` | Notes, history, folders, theme and language. Notes in folders live in the folder vaults; see [folder-sharing.md](folder-sharing.md). |
 | `tc-note-data` | `tc-note/data/1` | Files placed in the tree, reviews, understanding trees, note icons, shared-page folders, template settings, the date display option, the review rubric and the collaboration name. |
 
-They are separate because older versions reject a note checkpoint with unknown fields, and because each save reads every attachment again. Editing a note does not read the files.
+They are separate because older versions reject a note checkpoint with unknown fields, and because each save checks every attachment with the provider. Editing a note does not check the files.
 
-- File contents are attachments named by SHA-256. Files over 24 MiB are split, since an attachment is limited to just under 32 MiB.
+- File contents are attachments named by SHA-256, so a save skips reading those the provider already holds. A missing or changed one is read and uploaded again. Files over 24 MiB are split, since an attachment is limited to just under 32 MiB.
 - For files, trees and settings the latest edit wins. Reviews are combined version by version.
 - Deleting a file also removes its reviews and tree from the checkpoint. Deletions are remembered for 90 days.
 - Files and reviews stay in the personal vault even when they belong to a shared folder. Members of the folder do not receive them.

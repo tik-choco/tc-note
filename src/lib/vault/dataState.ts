@@ -1,6 +1,6 @@
 // Everything the note checkpoint does not hold: files, reviews, study trees and
 // small settings. It is a checkpoint of its own because older versions reject a
-// note checkpoint with unknown fields, and because saving re-reads every file.
+// note checkpoint with unknown fields, and because saving checks every file.
 import { stableStringify } from "@tik-choco/mistvault";
 import { mergeReviews, parseHistory, type ReviewHistory } from "../score/store";
 import { parseEntries, studyRevision, type StudyEntries } from "../study/store";

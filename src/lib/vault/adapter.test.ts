@@ -1,5 +1,7 @@
 import { acknowledgeFolder } from "./__tests__/checkpointFixture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createVault } from "@tik-choco/mistvault";
+import { MemoryProvider } from "@tik-choco/mistvault/testing";
 
 const blobs = vi.hoisted(() => ({ values: new Map<string, Uint8Array>(), serial: 0, add: vi.fn(), get: vi.fn() }));
 vi.mock("@tik-choco/mistlib-web", () => ({ storage_add: blobs.add, storage_get: blobs.get }));
@@ -562,6 +564,27 @@ describe("vault adapter", () => {
     storage.failNextKey = "tc-note:vault-pending-v1";
     await expect(target.apply(checkpoint)).rejects.toThrow("quota");
     expect(Array.from({ length: storage.length }, (_, i) => [storage.key(i)!, storage.getItem(storage.key(i)!)!])).toEqual(before);
+  });
+
+  it("does not read uploaded attachments again when a note changes", async () => {
+    vi.useRealTimers();
+    const adapter = createVaultAdapter();
+    const read = vi.spyOn(adapter.parts, "read");
+    await saveNote("n", "Title", `[file](data:text/plain,${"a".repeat(17000)})`);
+    const provider = new MemoryProvider();
+    const vault = createVault({ adapter, transport: provider, storage });
+    vault.enable();
+    provider.advertise();
+    await vi.waitFor(async () => { await vault.saveNow(); expect(vault.getView().savedAt).toBeGreaterThan(0); });
+    expect(read).toHaveBeenCalled();
+    read.mockClear();
+    const { lastSeq } = vault.getView();
+    await saveNote("other", "Other", "text");
+    await vault.saveNow();
+    expect(vault.getView().lastSeq).toBeGreaterThan(lastSeq);
+    expect(vault.getView().parts).toMatchObject({ stored: 1, omitted: 0 });
+    expect(read).not.toHaveBeenCalled();
+    vault.dispose();
   });
 
   it("round-trips literal placeholder-like text and old inline checkpoints", async () => {

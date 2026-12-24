@@ -873,6 +873,8 @@ function createAdapter(room?: string) {
       });
     },
     parts: {
+      // IDs are content hashes, so a part that is already uploaded need not be read again.
+      immutable: true,
       list: listParts,
       read: readPart,
       has: async (id) => { try { return (await readPart(id)) !== null; } catch { return false; } },
