@@ -4,7 +4,6 @@ import { NotesEmptyState, NEW_NOTE_SHORTCUT } from "../NotesEmptyState";
 import { formatShortcut } from "../../lib/shortcuts";
 import { translate, type TranslationKey } from "../../lib/i18n";
 import { NoteWorkspace } from "../NoteWorkspace";
-import { BacklinksPanel } from "../BacklinksPanel";
 import { OutlinePanel } from "../OutlinePanel";
 import { StatusBar } from "../StatusBar";
 import type { Language } from "../../lib/appSettings";
@@ -85,12 +84,10 @@ it("offers creation and import while hiding note details in an empty workspace",
   const workspace = NoteWorkspace({
     children: null,
     notes: [],
-    activeId: "",
     activeMeta: undefined,
     outline: [],
     markdownChars: 0,
     collabPeers: [],
-    onOpenNote: vi.fn(),
     onJump: vi.fn(),
     onCanvasClick: vi.fn(),
     onOpenShortcuts: vi.fn(),
@@ -116,6 +113,5 @@ it("offers creation and import while hiding note details in an empty workspace",
   });
   expect(components.filter((component) => component === NotesEmptyState)).toHaveLength(1);
   expect(components).toContain(StatusBar);
-  expect(components).not.toContain(BacklinksPanel);
   expect(components).not.toContain(OutlinePanel);
 });

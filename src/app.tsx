@@ -1035,7 +1035,6 @@ export function App() {
           showDates={showDates && !narrow}
           onState={handlePaneState}
           onHandle={handlePaneHandle}
-          onOpenNote={handleSelectNote}
           onOpenWikiLink={handleOpenWikiLink}
           onOpenShortcuts={() => setShortcutsOpen(true)}
           onCreateFirstNote={onboardingOpen ? undefined : handleNewNote}

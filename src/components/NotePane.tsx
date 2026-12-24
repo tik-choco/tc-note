@@ -68,7 +68,6 @@ export function NotePane(props: {
   showDates: boolean;
   onState: (id: NotePaneId, state: NotePaneState) => void;
   onHandle: (id: NotePaneId, handle: NotePaneHandle | null) => void;
-  onOpenNote: (id: string, options?: { newTab: boolean }) => void;
   onOpenWikiLink: (target: string, folderId: string | null) => void;
   onOpenShortcuts: () => void;
   onCreateFirstNote?: () => void;
@@ -504,12 +503,10 @@ export function NotePane(props: {
         <NoteWorkspace
           docked={props.docked}
           notes={notes}
-          activeId={activeId}
           activeMeta={activeMeta}
           outline={outline}
           markdownChars={content.length}
           collabPeers={collab.peers}
-          onOpenNote={props.onOpenNote}
           onJump={blockActions.jumpToOffset}
           onCanvasClick={handleCanvasClick}
           onOpenShortcuts={props.onOpenShortcuts}

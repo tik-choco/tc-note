@@ -250,12 +250,6 @@
   font-size: 24px;
 }
 
-.win .backlinks-panel {
-  max-width: 800px;
-  padding: 0 64px;
-  font-size: 13px;
-}
-
 /* ---------- AI, review, history ---------- */
 
 .win :is(.llm-chat-panel, .review-panel, .history-panel) {

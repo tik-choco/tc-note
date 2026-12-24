@@ -248,10 +248,6 @@
   padding: 4px 14px 48px 30px;
 }
 
-.win .pane-frame--tight .backlinks-panel {
-  padding: 0 14px 0 30px;
-}
-
 .win .pane-frame--tight .page-title-row > .icon-picker:has(> .icon-picker-btn--empty) {
   left: -31px;
 }
