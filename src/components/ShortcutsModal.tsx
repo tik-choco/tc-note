@@ -40,6 +40,8 @@ const GROUPS: Group[] = [
     rows: [
       { labelKey: "shortcutsModal.noteRange", combo: ["Shift", "Click"] },
       { labelKey: "shortcutsModal.noteToggle", combo: ["Mod", "Click"] },
+      { labelKey: "files.holdToSelect", combo: ["Drag"] },
+      { labelKey: "files.deleteSelected", combo: ["Delete"] },
       { labelKey: "appSettings.shortcuts.deselect", combo: ["Esc"] },
     ],
   },

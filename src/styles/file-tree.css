@@ -1,4 +1,5 @@
 .file-tree {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -100,6 +101,7 @@
   flex: 1 0 auto;
   min-width: 0;
   border-radius: var(--radius-md);
+  user-select: none;
   -webkit-touch-callout: none;
 }
 
@@ -125,6 +127,11 @@
 .file-tree-row[aria-selected="true"],
 .file-tree-row[aria-current="true"] {
   background: var(--accent-bg);
+}
+
+/* The open document must not look like part of a selection it is not in. */
+.file-tree-list[data-selecting] .file-tree-row[aria-current="true"]:not([aria-selected="true"], :hover) {
+  background: transparent;
 }
 
 .file-tree-row[aria-current="true"] .file-tree-name {
@@ -247,4 +254,71 @@
 
 .file-tree-menu .file-tree-menu-danger {
   color: var(--danger);
+}
+
+.file-tree-marquee {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  background: var(--accent-bg);
+  pointer-events: none;
+}
+
+.file-tree-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: var(--overlay);
+}
+
+.file-tree-dialog {
+  box-sizing: border-box;
+  width: min(360px, 100%);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text-h);
+  box-shadow: var(--shadow-modal);
+  font-size: 14px;
+}
+
+.file-tree-dialog p {
+  margin: 0 0 var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.file-tree-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.file-tree-dialog-actions button {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.file-tree-dialog-actions button:hover {
+  background: var(--surface-hover);
+}
+
+.file-tree-dialog-actions .file-tree-dialog-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.file-tree-dialog-actions .file-tree-dialog-danger:hover {
+  background: var(--danger-bg);
 }

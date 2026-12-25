@@ -524,11 +524,15 @@ export function App() {
   const folderIds = new Set(folders.map((folder) => folder.id));
   const unfiledNotes = searched.filter((n) => n.folderId === null || !folderIds.has(n.folderId));
 
-  // Sidebar multi-selection (Shift/Ctrl+click on note rows). It lives here,
+  // Multi-selection in the sidebar and the file tree, by document ref (the
+  // tree also selects files). It lives here,
   // not in Sidebar, because the bulk actions it enables are the same note
   // mutations the single-note handlers above already own.
-  const existingNoteIds = useMemo(() => new Set(notes.map((n) => n.id)), [notes]);
-  const noteSelection = useNoteSelection(existingNoteIds, activeRef ?? null);
+  const existingDocRefs = useMemo(
+    () => new Set([...notes.map((n) => n.id), ...files.map((file) => fileRef(file.id))]),
+    [notes, files],
+  );
+  const noteSelection = useNoteSelection(existingDocRefs, activeRef ?? null);
 
   function notesInFolder(folderId: string): NoteMeta[] {
     return searched.filter((n) => n.folderId === folderId);
@@ -577,22 +581,27 @@ export function App() {
     });
   }
 
+  function filesIn(refs: string[]): NoteFile[] {
+    return files.filter((file) => refs.includes(fileRef(file.id)));
+  }
+
   // One code path for "move note(s) into a folder": the row menu passes a
   // single id, a drag or the bulk bar can pass many. Only a real bulk move
   // announces itself with an undo toast — moving one note by hand is
   // self-evident, and reversible with the same menu that did it.
   function handleBulkMoveFolder(ids: string[], folderId: string | null) {
     if (ids.length === 0) return;
-    const previous = ids.map(
-      (id) => [id, notes.find((n) => n.id === id)?.folderId ?? null] as const,
-    );
+    const previous = notes.filter((n) => ids.includes(n.id)).map((n) => [n.id, n.folderId] as const);
+    const movedFiles = filesIn(ids);
     let index = notes;
-    for (const id of ids) index = setNoteFolder(id, folderId);
+    for (const [id] of previous) index = setNoteFolder(id, folderId);
+    movedFiles.forEach((file) => moveFile(file.id, folderId));
     setNotes(index.slice().sort((a, b) => b.updatedAt - a.updatedAt));
     if (ids.length === 1) return;
     noteSelection.clear();
-    showToast(t("app.notesMoved", { count: ids.length }), () => {
+    showToast(t(movedFiles.length > 0 ? "files.movedMany" : "app.notesMoved", { count: ids.length }), () => {
       previous.forEach(([id, prevFolderId]) => setNoteFolder(id, prevFolderId));
+      movedFiles.forEach((file) => moveFile(file.id, file.folderId));
       setNotes(listNotes());
     });
   }
@@ -601,11 +610,13 @@ export function App() {
     handleBulkMoveFolder([id], folderId);
   }
 
-  function deleteNotes(ids: string[], message: (metas: NoteMeta[]) => string) {
+  function handleBulkDelete(ids: string[]) {
     // Capture the metadata before deleting: mistlib never removes the blobs,
     // so undo only has to put these index entries back.
     const metas = notes.filter((n) => ids.includes(n.id));
-    if (metas.length === 0) return;
+    const removedFiles = filesIn(ids);
+    const count = metas.length + removedFiles.length;
+    if (count === 0) return;
     // A page shared on its own takes the folder made for it along.
     const wrappers = folders.filter((folder) => ids.includes(sharedPageOf(folder, notes, folders) ?? ""));
     const shown = openPanes(panesRef.current).flatMap((id) => {
@@ -613,15 +624,22 @@ export function App() {
       return active && ids.includes(active) ? [active] : [];
     });
     metas.forEach((meta) => deleteNote(meta.id));
+    removedFiles.forEach((file) => removeFile(file.id));
     wrappers.forEach((folder) => deleteFolder(folder.id));
     setNotes(listNotes());
     setFolders(listFolders());
     schedulePublishNoteDocIndex();
     ids.forEach(closeDoc);
     noteSelection.clear();
-    showToast(message(metas), () => {
+    const message = count > 1
+      ? t(removedFiles.length > 0 ? "files.deletedMany" : "app.notesDeleted", { count })
+      : removedFiles.length > 0
+        ? t("panes.fileDeleted", { name: removedFiles[0].name })
+        : t("app.noteDeleted", { name: metas[0].title || t("pageTitle.placeholder") });
+    showToast(message, () => {
       wrappers.forEach((folder) => restoreFolder(folder));
       metas.forEach((meta) => restoreNote(meta));
+      removedFiles.forEach(restoreFile);
       setNotes(listNotes());
       setFolders(listFolders());
       schedulePublishNoteDocIndex();
@@ -629,20 +647,6 @@ export function App() {
       const active = panesRef.current.panes[panesRef.current.focused]?.active;
       if (shown[0] && (!active || !docExists(active))) void openDocRef.current(shown[0]);
     });
-  }
-
-  function handleBulkDelete(ids: string[]) {
-    deleteNotes(ids, (metas) => metas.length === 1
-      ? t("app.noteDeleted", { name: metas[0].title || t("pageTitle.placeholder") })
-      : t("app.notesDeleted", { count: metas.length }));
-  }
-
-  function handleDeleteFile(id: string) {
-    const file = getFile(id);
-    if (!file) return;
-    removeFile(id);
-    closeDoc(fileRef(id));
-    showToast(t("panes.fileDeleted", { name: file.name }), () => restoreFile(file));
   }
 
   // Leaving a shared folder revokes its room; its last backup goes with it.
@@ -1203,11 +1207,9 @@ export function App() {
         onNewNote={(folderId) => newNote(folderId)}
         onImport={(selected, folderId) => void handleImportFiles(selected, folderId)}
         onShare={(target, anchor) => setShare({ target, anchor })}
-        onMoveNotes={handleBulkMoveFolder}
-        onDeleteNotes={handleBulkDelete}
+        onMoveDocs={handleBulkMoveFolder}
+        onDeleteDocs={handleBulkDelete}
         onDeleteFolder={(folderId) => handleDeleteFolder(folderId, folders.find((folder) => folder.id === folderId)?.name ?? "")}
-        onDeleteFile={handleDeleteFile}
-        onMoveFile={moveFile}
         onMoveFolder={handleMoveFolderTo}
         onFoldersChanged={handleFoldersChanged}
         onDownloadFailed={() => showToast(t("panes.actionFailed"))}

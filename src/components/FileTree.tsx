@@ -12,8 +12,10 @@ import { createLocalStore } from "../lib/localStore";
 import { createFolder, renameFolder, type Folder, type NoteMeta } from "../lib/mistlib";
 import { fileKind, FILE_ACCEPT, type NoteFile } from "../lib/noteFiles";
 import { isImeComposing } from "../lib/util";
+import { DeleteDialog } from "./fileTree/DeleteDialog";
 import { FileTreeIcon } from "./fileTree/FileTreeIcon";
 import { FileTreeMenu, type FileTreeMenuItem } from "./fileTree/FileTreeMenu";
+import { useMarquee } from "./fileTree/useMarquee";
 import "../styles/file-tree.css";
 
 export type { DocRef } from "../lib/fileTree";
@@ -34,11 +36,9 @@ export interface FileTreeProps {
   onNewNote(folderId: string | null): void;
   onImport(files: File[], folderId: string | null): void;
   onShare(target: { kind: "note" | "folder"; id: string }, anchor: DOMRect): void;
-  onMoveNotes(ids: string[], folderId: string | null): void;
-  onDeleteNotes(ids: string[]): void;
+  onMoveDocs(refs: DocRef[], folderId: string | null): void;
+  onDeleteDocs(refs: DocRef[]): void;
   onDeleteFolder(id: string): void;
-  onDeleteFile(id: string): void;
-  onMoveFile(id: string, folderId: string | null): void;
   onMoveFolder(id: string, parentId: string | null): void;
   onFoldersChanged(): void;
   onDownloadFailed(): void;
@@ -53,7 +53,7 @@ const NOTE_IDS = "text/tc-note-ids";
 const DOC_REF = "text/tc-doc-ref";
 const FOLDER_ID = "text/tc-folder-id";
 
-type DragItem = { kind: "notes"; ids: string[] } | { kind: "file" | "folder"; id: string };
+type DragItem = { kind: "docs"; refs: DocRef[] } | { kind: "folder"; id: string };
 type FolderEdit = { kind: "create"; parentId: string | null } | { kind: "rename"; node: FolderNode };
 type Menu = {
   node: FileTreeNode | null;
@@ -72,17 +72,14 @@ function readDrag(data: DataTransfer): DragItem | null {
       const ids: unknown = JSON.parse(multiple);
       if (Array.isArray(ids)) {
         const valid = ids.filter((id): id is string => typeof id === "string" && id.length > 0);
-        if (valid.length) return { kind: "notes", ids: [...new Set(valid)] };
+        if (valid.length) return { kind: "docs", refs: [...new Set(valid)] };
       }
     } catch {
       // Older sidebar drags can still supply the single id.
     }
   }
-  const note = data.getData(NOTE_ID);
-  if (note) return { kind: "notes", ids: [note] };
-  const ref = data.getData(DOC_REF);
-  if (ref.startsWith("file:")) return { kind: "file", id: ref.slice(5) };
-  return ref ? { kind: "notes", ids: [ref] } : null;
+  const ref = data.getData(NOTE_ID) || data.getData(DOC_REF);
+  return ref ? { kind: "docs", refs: [ref] } : null;
 }
 
 export function FileTree(props: FileTreeProps) {
@@ -106,13 +103,17 @@ export function FileTree(props: FileTreeProps) {
   const scopeId = scope?.folder.id ?? null;
   const searching = query.trim() !== "";
   const rows = useMemo(() => flattenFileTree(tree, scopeId, expanded, query), [tree, scopeId, expanded, query]);
-  const orderedIds = useMemo(() => rows.flatMap(({ node }) => node.kind === "note" ? [node.note.id] : []), [rows]);
+  const orderedRefs = useMemo(() => rows.flatMap(({ node }) => node.kind === "folder" ? [] : [node.ref]), [rows]);
+  const docs = useMemo(() => new Map([...tree.children.values()].flat().flatMap(node =>
+    node.kind === "folder" ? [] : [[node.ref, node] as const])), [tree]);
+  const listId = searching ? "file-tree:search" : `file-tree:folder:${scopeId ?? ""}`;
 
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const [edit, setEdit] = useState<FolderEdit | null>(null);
   const [editName, setEditName] = useState("");
   const [menu, setMenu] = useState<Menu | null>(null);
   const [dropKey, setDropKey] = useState<string | null>(null);
+  const [deletion, setDeletion] = useState<{ message: string; run(): void } | null>(null);
   const [compact, setCompact] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const treeRef = useRef<HTMLDivElement>(null);
@@ -124,6 +125,32 @@ export function FileTree(props: FileTreeProps) {
   const drag = useRef<DragItem | null>(null);
   const press = useRef<{ x: number; y: number; timer: number } | null>(null);
   const longPressed = useRef(false);
+  const beforeMarquee = useRef<{ refs: DocRef[]; additive: boolean }>({ refs: [], additive: false });
+  const inMarquee = useRef<DocRef[]>([]);
+  const marquee = useMarquee(rootRef, {
+    onStart(additive) {
+      beforeMarquee.current = { refs: [...selection.selectedIds], additive };
+      inMarquee.current = [];
+      selection.select(listId, additive ? beforeMarquee.current.refs : []);
+    },
+    onSpan(top, bottom) {
+      const refs = rows.flatMap(({ node }) => {
+        const rect = node.kind === "folder" ? undefined : rowRefs.current.get(node.key)?.getBoundingClientRect();
+        return node.kind !== "folder" && rect && rect.top <= bottom && rect.bottom >= top ? [node.ref] : [];
+      });
+      if (refs.length === inMarquee.current.length && refs.every((ref, i) => ref === inMarquee.current[i])) return;
+      inMarquee.current = refs;
+      const { refs: before, additive } = beforeMarquee.current;
+      selection.select(listId, additive ? [...refs, ...before] : refs);
+    },
+    onEnd(cancelled) {
+      if (cancelled) selection.select(listId, beforeMarquee.current.refs);
+      // Delete and the arrow keys then act on what was just selected.
+      const first = cancelled ? undefined : docs.get(inMarquee.current[0]);
+      const row = first && rowRefs.current.get(first.key);
+      (row ?? treeRef.current)?.focus({ preventScroll: true });
+    },
+  });
   const tabbableKey = rows.find(({ node }) => node.key === focusedKey)?.node.key ??
     rows.find(({ node }) => node.kind !== "folder" && node.ref === activeRef)?.node.key ??
     rows[0]?.node.key;
@@ -201,8 +228,7 @@ export function FileTree(props: FileTreeProps) {
       else setExpanded(node.folder.id, !expanded.has(node.folder.id));
     } else if (modifiers.ctrlKey || modifiers.metaKey) {
       onOpen(node.ref, { newTab: true });
-    } else if (node.kind === "file" ||
-      selection.onRowClick(searching ? "file-tree:search" : `file-tree:folder:${scopeId ?? ""}`, orderedIds, node.note.id, modifiers)) {
+    } else if (selection.onRowClick(listId, orderedRefs, node.ref, modifiers)) {
       onOpen(node.ref, { newTab: false });
     }
   }
@@ -263,9 +289,8 @@ export function FileTree(props: FileTreeProps) {
 
   function draggedFolders(item: DragItem): string[] {
     if (item.kind === "folder") return [item.id];
-    if (item.kind !== "notes") return [];
-    return item.ids.flatMap(id => {
-      const wrapper = tree.notes.get(id)?.sharedFolderId;
+    return item.refs.flatMap(ref => {
+      const wrapper = tree.notes.get(ref)?.sharedFolderId;
       return wrapper ? [wrapper] : [];
     });
   }
@@ -276,15 +301,13 @@ export function FileTree(props: FileTreeProps) {
     for (const id of folderIds) {
       if (tree.rawParents.has(id) && tree.rawParents.get(id) !== parentId) props.onMoveFolder(id, parentId);
     }
-    if (item.kind === "notes") {
-      const moved = item.ids.filter(id => {
-        const node = tree.notes.get(id);
+    if (item.kind === "docs") {
+      const moved = item.refs.filter(ref => {
+        const node = docs.get(ref);
+        if (node?.kind === "file") return node.file.folderId !== parentId;
         return node && node.sharedFolderId === null && node.note.folderId !== parentId;
       });
-      if (moved.length) props.onMoveNotes(moved, parentId);
-    }
-    if (item.kind === "file" && files.some(file => file.id === item.id && file.folderId !== parentId)) {
-      props.onMoveFile(item.id, parentId);
+      if (moved.length) props.onMoveDocs(moved, parentId);
     }
   }
 
@@ -292,19 +315,19 @@ export function FileTree(props: FileTreeProps) {
     const data = event.dataTransfer;
     if (!data) return;
     cancelPress();
+    // Several selected rows are always dragged to move them.
+    const moving = node.kind !== "folder" && selection.dragIds(node.ref).length > 1;
+    if (!moving && marquee.takeDrag(event)) return;
     data.effectAllowed = "move";
     if (node.kind === "folder") {
       drag.current = { kind: "folder", id: node.folder.id };
       data.setData(FOLDER_ID, node.folder.id);
     } else {
       data.setData(DOC_REF, node.ref);
-      if (node.kind === "file") drag.current = { kind: "file", id: node.file.id };
-      else {
-        const ids = selection.dragIds(node.note.id);
-        drag.current = { kind: "notes", ids };
-        data.setData(NOTE_ID, node.note.id);
-        if (ids.length > 1) data.setData(NOTE_IDS, JSON.stringify(ids));
-      }
+      const refs = selection.dragIds(node.ref);
+      drag.current = { kind: "docs", refs };
+      if (node.kind === "note") data.setData(NOTE_ID, node.note.id);
+      if (refs.length > 1) data.setData(NOTE_IDS, JSON.stringify(refs));
     }
   }
 
@@ -440,15 +463,10 @@ export function FileTree(props: FileTreeProps) {
       }),
       item(t("files.delete"), "delete", () => props.onDeleteFolder(node.folder.id), true),
     ];
-    if (node.kind === "file") return [
-      item(t("files.newTab"), "tab", () => onOpen(node.ref, { newTab: true })),
-      item(t("files.download"), "download", () => download([node], node.name, false)),
-      item(t("files.delete"), "delete", () => props.onDeleteFile(node.file.id), true),
-    ];
 
-    const ids = selection.dragIds(node.note.id);
+    const refs = selection.dragIds(node.ref);
     if (current.move) {
-      const moving: DragItem = { kind: "notes", ids };
+      const moving: DragItem = { kind: "docs", refs };
       const folderIds = draggedFolders(moving);
       return [
         item(t("files.home"), "home", () => move(moving, null)),
@@ -461,19 +479,18 @@ export function FileTree(props: FileTreeProps) {
 
     return [
       item(t("files.newTab"), "tab", () => onOpen(node.ref, { newTab: true })),
-      item(t("files.share"), "share", () => share(node, current.origin.getBoundingClientRect())),
-      ...(ids.length > 1 ? [{
+      ...(node.kind === "note"
+        ? [item(t("files.share"), "share", () => share(node, current.origin.getBoundingClientRect()))]
+        : []),
+      ...(refs.length > 1 ? [{
         label: t("files.move"), icon: "folder" as const, submenu: true,
         run: () => setMenu({ ...current, move: true }),
       }] : []),
       item(t("files.download"), "download", () => {
-        const selected = ids.flatMap(id => {
-          const note = tree.notes.get(id);
-          return note ? [note] : [];
-        });
-        download(selected, t("files.tree"), ids.length > 1);
+        const selected = refs.flatMap(ref => docs.get(ref) ?? []);
+        download(selected, t("files.tree"), refs.length > 1);
       }),
-      item(t("files.delete"), "delete", () => props.onDeleteNotes(ids), true),
+      item(t("files.delete"), "delete", () => props.onDeleteDocs(refs), true),
     ];
   }
 
@@ -482,10 +499,35 @@ export function FileTree(props: FileTreeProps) {
     if (row) rowRefs.current.get(row.node.key)?.focus();
   }
 
+  /** Delete (the Mac delete key reports Backspace) asks before removing the
+   * selection, or the focused row when it is not part of one. */
+  function deleteKey(event: JSX.TargetedKeyboardEvent<HTMLElement>, node: FileTreeNode | null) {
+    if (event.key !== "Delete" && event.key !== "Backspace") return false;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    if (node?.kind === "folder") {
+      setDeletion({
+        message: t("files.confirmDeleteFolder", { name: node.name || t("files.untitled") }),
+        run: () => props.onDeleteFolder(node.folder.id),
+      });
+      return true;
+    }
+    const refs = node ? selection.dragIds(node.ref) : [...selection.selectedIds];
+    if (refs.length === 0) return true;
+    setDeletion({
+      message: refs.length > 1
+        ? t("files.confirmDeleteMany", { count: refs.length })
+        : t("files.confirmDelete", { name: docs.get(refs[0])?.name || t("files.untitled") }),
+      run: () => props.onDeleteDocs(refs),
+    });
+    return true;
+  }
+
   function rowKeys(event: JSX.TargetedKeyboardEvent<HTMLDivElement>, index: number) {
     if (isImeComposing(event)) return;
     const { node } = rows[index];
-    if (keyMenu(event, node) || event.target !== event.currentTarget) return;
+    if (keyMenu(event, node) || event.target !== event.currentTarget || deleteKey(event, node)) return;
     const folderId = node.kind === "folder" ? node.folder.id : null;
     switch (event.key) {
       case "ArrowDown": focusRow(index + 1); break;
@@ -522,8 +564,8 @@ export function FileTree(props: FileTreeProps) {
     const kind = node.kind === "file" ? fileKind(node.file) : null;
     const name = node.name || t("files.untitled");
     const active = doc !== null && doc.ref === activeRef;
-    // A single click also selects; that is already shown as the open note.
-    const selected = note ? (selection.count > 1 || !active) && selection.selectedIds.has(note.note.id) : undefined;
+    // A single click also selects; that is already shown as the open document.
+    const selected = doc ? (selection.count > 1 || !active) && selection.selectedIds.has(doc.ref) : undefined;
     const score = doc && Object.hasOwn(props.scores, doc.ref) ? props.scores[doc.ref] : null;
     const date = score ? new Date(score.at) : null;
     const targetId = folder ? folder.folder.id : node.parentId;
@@ -568,6 +610,7 @@ export function FileTree(props: FileTreeProps) {
         onPointerDown={event => {
           event.stopPropagation();
           startPress(event, node);
+          marquee.press(event, true);
         }}
         onDragStart={event => dragStart(event, node)}
         onDragEnd={() => {
@@ -619,6 +662,7 @@ export function FileTree(props: FileTreeProps) {
 
   return (
     <div class="file-tree" ref={rootRef} onScroll={cancelPress}
+      onPointerDown={event => marquee.press(event, false)}
       onContextMenu={event => {
         if (event.target === event.currentTarget) {
           event.preventDefault();
@@ -655,11 +699,12 @@ export function FileTree(props: FileTreeProps) {
 
       <div class="file-tree-list" ref={treeRef} role="tree" aria-multiselectable="true" aria-label={t("files.tree")}
         tabIndex={rows.length === 0 ? 0 : -1} data-drop={dropKey === "blank" || undefined}
+        data-selecting={marquee.box !== null || selection.count > 1 || undefined}
         onClick={event => {
           if (event.target === event.currentTarget) event.currentTarget.focus({ preventScroll: true });
         }}
         onKeyDown={event => {
-          if (event.target === event.currentTarget && !isImeComposing(event)) keyMenu(event, null);
+          if (event.target === event.currentTarget && !isImeComposing(event) && !keyMenu(event, null)) deleteKey(event, null);
         }}
         onContextMenu={event => contextMenu(event, null)}
         onPointerDown={event => startPress(event, null)}
@@ -674,11 +719,25 @@ export function FileTree(props: FileTreeProps) {
         ))}
       </div>
 
+      {marquee.box && (
+        <div class="file-tree-marquee" aria-hidden="true" style={{
+          left: `${marquee.box.left}px`, top: `${marquee.box.top}px`,
+          width: `${marquee.box.width}px`, height: `${marquee.box.height}px`,
+        }} />
+      )}
+
       <input ref={importInput} type="file" multiple accept={`.md,.bib,${FILE_ACCEPT}`} hidden onChange={onImportChange} />
       {menu && (
         <FileTreeMenu anchor={menu} items={menuItems(menu)}
           label={t(menu.move ? "files.move" : "files.actions")}
           onDismiss={() => setMenu(null)} onCancel={cancelMenu} />
+      )}
+      {deletion && (
+        <DeleteDialog message={deletion.message} onClose={() => setDeletion(null)} onConfirm={() => {
+          setDeletion(null);
+          requestFocus.current = { key: null };
+          deletion.run();
+        }} />
       )}
     </div>
   );

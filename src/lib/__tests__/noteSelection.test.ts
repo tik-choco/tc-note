@@ -5,6 +5,7 @@ import {
   followOpenNote,
   noteDragIds,
   pruneNoteSelection,
+  selectNoteRows,
   type NoteSelectionState,
 } from "../noteSelection";
 
@@ -147,5 +148,18 @@ describe("ranges from the open note", () => {
     expect(followOpenNote(lone, "e")).toBe(EMPTY_NOTE_SELECTION);
     const range = click(lone, "d", { shift: true }).state;
     expect(followOpenNote(range, "e")).toBe(range);
+  });
+});
+
+describe("selecting rows with a box", () => {
+  it("replaces the selection and is extended from its first row", () => {
+    const boxed = selectNoteRows(LIST, ["b", "c"]);
+    expect(selected(boxed)).toEqual(["b", "c"]);
+    expect(noteDragIds(boxed, "c")).toEqual(["b", "c"]);
+    expect(selected(click(boxed, "d", { shift: true }).state)).toEqual(["b", "c", "d"]);
+  });
+
+  it("is empty when the box touches no row", () => {
+    expect(selectNoteRows(LIST, [])).toBe(EMPTY_NOTE_SELECTION);
   });
 });

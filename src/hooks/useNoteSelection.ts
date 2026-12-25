@@ -9,6 +9,7 @@ import {
   followOpenNote,
   noteDragIds,
   pruneNoteSelection,
+  selectNoteRows,
   type NoteSelectionState,
 } from "../lib/noteSelection";
 import { isImeComposing } from "../lib/util";
@@ -34,6 +35,8 @@ export interface NoteSelection {
   ) => boolean;
   /** Note ids a drag starting on `id` should move (see noteDragIds). */
   dragIds: (id: string) => string[];
+  /** Replace the selection with these rows, listed in display order. */
+  select: (listId: string, ids: readonly string[]) => void;
   clear: () => void;
 }
 
@@ -92,10 +95,11 @@ export function useNoteSelection(existingIds: ReadonlySet<string>, openId: strin
   );
 
   const dragIds = useCallback((id: string) => noteDragIds(state, id), [state]);
+  const select = useCallback((listId: string, ids: readonly string[]) => setState(selectNoteRows(listId, ids)), []);
   const clear = useCallback(() => setState(EMPTY_NOTE_SELECTION), []);
 
   return useMemo(
-    () => ({ selectedIds: state.ids, count: state.ids.size, onRowClick, dragIds, clear }),
-    [state.ids, onRowClick, dragIds, clear],
+    () => ({ selectedIds: state.ids, count: state.ids.size, onRowClick, dragIds, select, clear }),
+    [state.ids, onRowClick, dragIds, select, clear],
   );
 }

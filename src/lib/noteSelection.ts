@@ -83,6 +83,11 @@ export function applyNoteRowClick(
   return { state: { ids: new Set([id]), anchor: { listId, id } }, open: true };
 }
 
+/** A selection made at once by dragging a box; Shift+click then extends it from its first row. */
+export function selectNoteRows(listId: string, ids: readonly string[]): NoteSelectionState {
+  return ids.length > 0 ? { ids: new Set(ids), anchor: { listId, id: ids[0] } } : EMPTY_NOTE_SELECTION;
+}
+
 /** Forgets a lone clicked row once another note is open, so the next range
  * starts at the open note. A selection of several rows is kept. */
 export function followOpenNote(state: NoteSelectionState, openId: string | null): NoteSelectionState {
