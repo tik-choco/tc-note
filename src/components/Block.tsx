@@ -101,7 +101,7 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
 const RENDER_CACHE_LIMIT = 400;
 const renderCache = new Map<string, string>();
 
-function renderBlockHtml(block: string, bibliography: Map<string, BibtexEntry>): string {
+export function renderBlockHtml(block: string, bibliography: Map<string, BibtexEntry>): string {
   const cacheKey = `${block} ${Array.from(bibliography.keys()).sort().join(",")}`;
   const hit = renderCache.get(cacheKey);
   if (hit !== undefined) {

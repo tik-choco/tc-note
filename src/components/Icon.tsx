@@ -32,6 +32,7 @@ export type IconName =
   | "history"
   | "edit"
   | "folder"
+  | "computer"
   | "chevron-right"
   | "chevron-down"
   | "list"
@@ -167,6 +168,7 @@ const PATHS: Record<IconName, JSX.Element> = {
       <line x1="14.5" y1="5.5" x2="18.5" y2="9.5" />
     </>
   ),
+  computer: <path d="M4 5h16v11H4zM9 20h6M12 16v4" />,
   folder: <path d="M4 6a1 1 0 0 1 1-1h4l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />,
   "chevron-right": <polyline points="9,5 16,12 9,19" />,
   "chevron-down": <polyline points="5,9 12,16 19,9" />,

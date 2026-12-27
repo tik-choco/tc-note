@@ -2,6 +2,7 @@ import type { Entry } from "../../i18n";
 import { calendarStrings } from "./calendar";
 import { filesStrings } from "./files";
 import { panesStrings } from "./panes";
+import { pcFolderStrings } from "./pcFolder";
 import { pdfStrings } from "./pdf";
 import { recoveryStrings } from "./recovery";
 import { relatedStrings } from "./related";
@@ -17,6 +18,7 @@ export const moduleStrings = {
   ...relatedStrings,
   ...recoveryStrings,
   ...scoreStrings,
+  ...pcFolderStrings,
   ...pdfStrings,
   ...studyStrings,
   ...panesStrings,

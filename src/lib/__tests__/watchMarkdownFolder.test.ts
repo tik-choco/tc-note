@@ -13,8 +13,9 @@ function start(...files: ReturnType<typeof file>[]) {
   };
   const onUpdate = vi.fn();
   const onError = vi.fn();
-  const stop = watchMarkdownFolder(root, { intervalMs: 1000, onUpdate, onError });
-  return { files, values, onUpdate, onError, stop };
+  const onScanned = vi.fn();
+  const stop = watchMarkdownFolder(root, { intervalMs: 1000, onUpdate, onError, onScanned });
+  return { files, values, onUpdate, onError, onScanned, stop };
 }
 
 // Web Crypto completes outside the fake clock. The next timeout marks scan completion.
@@ -32,7 +33,7 @@ describe("watchMarkdownFolder", () => {
   afterEach(() => { vi.useRealTimers(); });
 
   it("reports the initial listing, then only changes since the last successful scan", async () => {
-    const { files, values, onUpdate, onError } = start(file("a.md", "dummy"));
+    const { files, values, onUpdate, onError, onScanned } = start(file("a.md", "dummy"));
     await settled();
     expect(onUpdate).toHaveBeenCalledExactlyOnceWith([
       expect.objectContaining({ path: "sub/a.md", content: "dummy" }),
@@ -40,6 +41,7 @@ describe("watchMarkdownFolder", () => {
     await nextScan();
     expect(values).toHaveBeenCalledTimes(2);
     expect(onUpdate).toHaveBeenCalledTimes(1);
+    expect(onScanned).toHaveBeenCalledTimes(2);
 
     const empty = { added: [], edited: [], deleted: [], renamed: [] };
     files.push(file("b.md", "dummy new"));

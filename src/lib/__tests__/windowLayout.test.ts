@@ -253,4 +253,12 @@ describe("window layout storage", () => {
     expect(loadWindowLayout()).toEqual(DEFAULT_LAYOUT);
     expect(() => saveWindowLayout(DEFAULT_LAYOUT)).not.toThrow();
   });
+
+  it("opens the PC folder beside the note without moving the other windows", () => {
+    const before = computeLayout(DEFAULT_LAYOUT.tree).panes;
+    const { panes } = computeLayout(openWindow(DEFAULT_LAYOUT.tree, "pcfolder"));
+    expect(panes.pcfolder!.w).toBeCloseTo(before.note!.w / 2);
+    expect(panes.pcfolder!.x).toBeCloseTo(panes.note!.x + panes.note!.w);
+    expect({ ...panes, note: undefined, pcfolder: undefined }).toEqual({ ...before, note: undefined, pcfolder: undefined });
+  });
 });

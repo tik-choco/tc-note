@@ -6,6 +6,7 @@ import "../styles/workspace.css";
 
 const WINDOW_ICONS: Record<typeof MENU_WINDOW_IDS[number], IconName> = {
   files: "folder",
+  pcfolder: "computer",
   calendar: "calendar",
   similar: "similar",
   graph: "graph",

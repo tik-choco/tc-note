@@ -37,6 +37,7 @@ import { useToast } from "./hooks/useToast";
 import { usePaperText } from "./hooks/usePaperText";
 import { useNarrowScreen } from "./hooks/useNarrowScreen";
 import { useStorageProtection } from "./hooks/useStorageProtection";
+import { useMarkdownFolder } from "./hooks/useMarkdownFolder";
 import { useWindowLayout } from "./hooks/useWindowLayout";
 import { NOTE_PANE_IDS, isNotePane, type NotePaneId, type WindowId, type WindowSide } from "./lib/windowLayout";
 import { createLocalStore } from "./lib/localStore";
@@ -64,6 +65,7 @@ import { FileTree } from "./components/FileTree";
 import { FileViewer, type FileViewerHandle } from "./components/FileViewer";
 import { NoteGraph } from "./components/NoteGraph";
 import { NotePane, type NotePaneHandle, type NotePaneState } from "./components/NotePane";
+import { MarkdownFolderView } from "./components/MarkdownFolderView";
 import { PaneFrame } from "./components/PaneFrame";
 import { PaperStoryGraph } from "./components/PaperStoryGraph";
 import { PaperStudy } from "./components/PaperStudy";
@@ -138,6 +140,8 @@ export function App() {
     if (narrow) setSidebarOpen(false);
   }, [narrow]);
   const layout = useWindowLayout();
+  // Kept here so closing its window does not lose the chosen folder.
+  const markdownFolder = useMarkdownFolder();
   const storageProtection = useStorageProtection();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchMode, setSearchMode] = useState<"full" | "title" | null>(null);
@@ -1122,6 +1126,7 @@ export function App() {
 
   const windowLabels: Record<WindowId, string> = {
     files: t("window.files"),
+    pcfolder: t("pcFolder.title"),
     calendar: t("window.calendar"),
     note: t("window.note"),
     note2: t("window.note"),
@@ -1136,6 +1141,7 @@ export function App() {
 
   function renderWindow(id: WindowId) {
     if (isNotePane(id)) return renderNotePane(id);
+    if (id === "pcfolder") return <MarkdownFolderView folder={markdownFolder} />;
     if (id === "ai") return renderChat();
     if (id === "review") return renderReview();
     if (id === "history") return renderHistory();

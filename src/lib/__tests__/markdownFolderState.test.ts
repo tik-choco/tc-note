@@ -59,7 +59,10 @@ describe("markdownFolderReducer", () => {
     const replacement = note(second.path, "dummy replacement");
     expect(onUpdate([first, replacement], {
       deleted: [moved.path], added: [replacement.path],
-    })).toEqual({ files: [first, replacement], selected: null });
+    })).toEqual({ files: [first, replacement], selected: null, missing: moved.path });
+    // Saving by removing and writing again must not lose the reader's place.
+    expect(onUpdate([first, moved], { added: [moved.path] })).toEqual({ files: [first, moved], selected: moved });
+    onUpdate([first], { deleted: [moved.path] });
     expect(select(moved.path).selected).toBeNull();
   });
 

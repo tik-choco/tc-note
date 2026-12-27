@@ -1,7 +1,7 @@
 export const NOTE_PANE_IDS = ["note", "note2", "note3", "note4"] as const;
 export type NotePaneId = typeof NOTE_PANE_IDS[number];
 /** Windows the menu bar can open. The other note panes come from splitting tabs. */
-export const MENU_WINDOW_IDS = ["files", "calendar", "note", "ai", "similar", "graph", "history", "review"] as const;
+export const MENU_WINDOW_IDS = ["files", "pcfolder", "calendar", "note", "ai", "similar", "graph", "history", "review"] as const;
 export const WINDOW_IDS = [...MENU_WINDOW_IDS, "note2", "note3", "note4"] as const;
 export type WindowId = typeof WINDOW_IDS[number];
 
@@ -239,6 +239,11 @@ export function openWindow(tree: LayoutNode | null, id: WindowId): LayoutNode {
       return splitAt(tree, largest, id, "left", NOTE_RATIO);
     }
     return { dir: "row", ratio: NOTE_RATIO, a: leaf, b: tree };
+  }
+  if (id === "pcfolder") {
+    // It shows text of its own, so it gets half of the reading area.
+    const pane = NOTE_PANE_IDS.find(note => hasWindow(tree, note));
+    if (pane) return splitAt(tree, pane, id, "right", 0.5);
   }
   if (id === "calendar" && hasWindow(tree, "files")) return splitAt(tree, "files", id, "bottom", FILES_HEIGHT);
   if (id === "calendar") return { dir: "row", ratio: FILES_RATIO, a: leaf, b: tree };

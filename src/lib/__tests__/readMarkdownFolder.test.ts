@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { diffMarkdownFiles } from "../markdownFileDiff";
-import { readMarkdownFolder } from "../readMarkdownFolder";
+import { readMarkdownFolder, type MarkdownReadCache } from "../readMarkdownFolder";
 
 type Directory = Parameters<typeof readMarkdownFolder>[0];
 
@@ -41,6 +41,36 @@ describe("readMarkdownFolder", () => {
       added: ["new.md"], edited: ["edit.md"], deleted: ["gone.md"],
       renamed: [{ from: "old.md", to: "archive/final.md" }],
     });
+  });
+
+  it("skips hidden folders so a note moved to the trash counts as deleted", async () => {
+    const files = await readMarkdownFolder(folder("root", folder(".trash", file("gone.md", "dummy")), file("note.md", "")));
+    expect(files.map(({ path }) => path)).toEqual(["note.md"]);
+  });
+
+  it("rereads only files whose timestamp or size changed, or that were just written", async () => {
+    const cache: MarkdownReadCache = new Map();
+    let content = "before";
+    let lastModified = 1000;
+    const read = vi.fn(async () => new Blob([content]).arrayBuffer());
+    const note = {
+      kind: "file" as const, name: "note.md",
+      getFile: async () => ({ arrayBuffer: read, lastModified, size: content.length }),
+    };
+    const root: Directory = { ...folder("root"), async *values() { yield note; } };
+    const scan = async () => (await readMarkdownFolder(root, cache))[0].content;
+    expect(await scan()).toBe("before");
+    expect(await scan()).toBe("before");
+    expect(read).toHaveBeenCalledTimes(1);
+
+    content = "after!";
+    lastModified = Date.now();
+    expect(await scan()).toBe("after!");
+    content = "again!";
+    expect(await scan()).toBe("again!");
+
+    await readMarkdownFolder(folder("root"), cache);
+    expect(cache.size).toBe(0);
   });
 
   it("rejects a partial file read before it can produce a deletion", async () => {

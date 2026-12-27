@@ -1,0 +1,180 @@
+/* A folder on this computer: its file list beside the file being read. */
+
+.md-folder {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  color: var(--text-h);
+  font-size: 13px;
+}
+
+.md-folder--empty {
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.md-folder--empty p {
+  max-width: 36em;
+  margin: 0;
+}
+
+.md-folder button {
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.md-folder button:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+}
+
+.md-folder .md-folder-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+}
+
+.md-folder-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px var(--space-3) var(--space-1);
+}
+
+.md-folder-bar button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+.md-folder-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-folder-badge {
+  flex: none;
+  margin-inline-end: auto;
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+.md-folder-alert {
+  flex: none;
+  margin: 0 var(--space-3) var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.md-folder-hint {
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--text-subtle);
+}
+
+.md-folder-panes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+
+.md-folder-list {
+  flex: 0 0 34%;
+  margin: 0;
+  padding: var(--space-1);
+  overflow: auto;
+  border-inline-end: 1px solid var(--border);
+  list-style: none;
+}
+
+.md-folder-list button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 5px var(--space-2);
+  text-align: start;
+}
+
+.md-folder-list button[aria-current="true"] {
+  background: var(--accent-bg);
+  font-weight: 600;
+}
+
+.md-folder-file,
+.md-folder-path {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-folder-path {
+  color: var(--text-subtle);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.md-folder-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4) var(--space-6);
+  overflow: auto;
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.md-folder-body > * + * {
+  margin-top: 0.7em;
+}
+
+.md-folder .wiki-link {
+  color: var(--accent);
+}
+
+.md-folder-body input[type="checkbox"] {
+  cursor: default;
+}
+
+.md-folder-properties {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-subtle);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+@container (max-width: 480px) {
+  .md-folder-panes {
+    flex-direction: column;
+  }
+
+  .md-folder-list {
+    flex-basis: 35%;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}

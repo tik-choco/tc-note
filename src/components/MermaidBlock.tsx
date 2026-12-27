@@ -8,7 +8,7 @@ let mermaidIdCounter = 0;
 // imported so it doesn't bloat the main bundle for notes that never use it;
 // a render failure (bad syntax mid-edit, etc.) falls back to the raw source
 // plus the error rather than breaking the block.
-export function MermaidBlock(props: { text: string; onEditRaw: () => void }) {
+export function MermaidBlock(props: { text: string; /** Absent where the source cannot be edited. */ onEditRaw?: () => void }) {
   const { text, onEditRaw } = props;
   const t = useT();
   const source = mermaidSource(text);
@@ -38,7 +38,7 @@ export function MermaidBlock(props: { text: string; onEditRaw: () => void }) {
 
   if (error) {
     return (
-      <div class="mermaid-block mermaid-block--error" onClick={onEditRaw} title={t("mermaidBlock.clickToEdit")}>
+      <div class="mermaid-block mermaid-block--error" onClick={onEditRaw} title={onEditRaw && t("mermaidBlock.clickToEdit")}>
         <div class="mermaid-error">{t("mermaidBlock.renderError", { error: error ?? "" })}</div>
         <pre class="mermaid-raw">{source}</pre>
       </div>
@@ -47,11 +47,11 @@ export function MermaidBlock(props: { text: string; onEditRaw: () => void }) {
 
   if (!svg) {
     return (
-      <div class="mermaid-block mermaid-block--loading" onClick={onEditRaw} title={t("mermaidBlock.clickToEdit")}>
+      <div class="mermaid-block mermaid-block--loading" onClick={onEditRaw} title={onEditRaw && t("mermaidBlock.clickToEdit")}>
         {t("mermaidBlock.rendering")}
       </div>
     );
   }
 
-  return <div class="mermaid-block" onClick={onEditRaw} title={t("mermaidBlock.clickToEdit")} dangerouslySetInnerHTML={{ __html: svg }} />;
+  return <div class="mermaid-block" onClick={onEditRaw} title={onEditRaw && t("mermaidBlock.clickToEdit")} dangerouslySetInnerHTML={{ __html: svg }} />;
 }

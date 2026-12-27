@@ -5,6 +5,8 @@ export interface MarkdownFolderState {
   readonly files: readonly MarkdownFile[];
   /** Always an entry from the current listing, including its latest content. */
   readonly selected: MarkdownFile | null;
+  /** Path of the file that was being read when it left the folder. */
+  readonly missing?: string;
 }
 
 export const initialMarkdownFolderState: MarkdownFolderState = { files: [], selected: null };
@@ -25,10 +27,13 @@ export function markdownFolderReducer(
       return selectFile(state.files, action.path);
     case "update": {
       // A null diff starts a new watch, which may have unrelated files at the same paths.
-      if (!action.diff || !state.selected) return { files: action.files, selected: null };
-      const path = state.selected.path;
+      if (!action.diff) return { files: action.files, selected: null };
+      // Some editors save by removing the file and writing it again.
+      const path = state.selected?.path ?? state.missing;
+      if (path === undefined) return { files: action.files, selected: null };
       const rename = action.diff.renamed.find(change => change.from === path);
-      return selectFile(action.files, rename?.to ?? path);
+      const next = selectFile(action.files, rename?.to ?? path);
+      return next.selected ? next : { ...next, missing: path };
     }
   }
 }
