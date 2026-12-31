@@ -6,13 +6,62 @@
 // the new one, so two peers making structural edits at the same time don't
 // interleave into duplicated blocks either.
 //
-// The common case (typing into a block) never changes the block count, so
-// it's handled as a pure positional update: ids are kept, only the content
-// at the edited index differs. Structural edits (split/merge/add/delete)
-// change the count, so positions are no longer meaningful; those are
-// reconciled by finding the longest common subsequence of block *values*
-// between the old and new list, matching unchanged blocks by identity and
-// minting fresh ids only for blocks that are genuinely new.
+// Everything rests on one question: which old block, if any, is each new
+// block? The text alone cannot always tell — of two empty blocks in a row,
+// either may be the one just added — and a wrong guess hands the block a peer
+// is typing in to someone else. So the actions that add, remove or move blocks
+// record the answer (recordOrigins). It is inferred from the text only for
+// lists that come without one, such as a restored version.
+
+/** For each new block, the index of the old block it continues, or null when it is new. */
+export type BlockOrigins = (number | null)[];
+
+const recorded = new WeakMap<string[], { base: string[]; from: BlockOrigins }>();
+
+/** Notes how `next` was made from `base`, and returns `next`. */
+export function recordOrigins(next: string[], base: string[], from: BlockOrigins): string[] {
+  recorded.set(next, { base, from });
+  return next;
+}
+
+/** What was recorded between `base` and `next`, over any number of steps. */
+export function originsSince(base: string[], next: string[]): BlockOrigins | undefined {
+  let step = recorded.get(next);
+  let from = step?.from;
+  while (step && from && step.base !== base) {
+    step = recorded.get(step.base);
+    from = step && from.map((index) => (index === null ? null : step!.from[index]));
+  }
+  return from;
+}
+
+/** Drops the record once it is used, so that old lists are not kept alive. */
+export function forgetOrigins(next: string[]): void {
+  recorded.delete(next);
+}
+
+/** Array.splice on a copy of `blocks`. The other blocks keep their identity, and
+ * so does a replaced block that is still there unchanged; when as many blocks
+ * are put in as taken out, each continues the one in its place. */
+export function spliceBlocks(blocks: string[], start: number, count: number, ...items: string[]): string[] {
+  const at = Math.min(start, blocks.length);
+  const replaced = blocks.slice(at, at + count);
+  const from: BlockOrigins = inferOrigins(replaced, items).map((index) => (index === null ? null : at + index));
+  const all = blocks.map((_, index) => index);
+  const next = blocks.slice();
+  next.splice(at, count, ...items);
+  return recordOrigins(next, blocks, [...all.slice(0, at), ...from, ...all.slice(at + replaced.length)]);
+}
+
+/** Array.filter by index, recorded. */
+export function filterBlocks(blocks: string[], keep: (index: number) => boolean): string[] {
+  return pickBlocks(blocks, blocks.map((_, index) => index).filter(keep));
+}
+
+/** The blocks at `indices`, in that order, recorded. */
+export function pickBlocks(blocks: string[], indices: number[]): string[] {
+  return recordOrigins(indices.map((index) => blocks[index]), blocks, indices);
+}
 
 export type OrderOp =
   | { type: "delete"; index: number; count: number }
@@ -24,7 +73,8 @@ export interface BlockReconciliation {
   removedIds: string[];
   /** exact (id, value) pairs that need writing to the content map. */
   contentWrites: { id: string; value: string }[];
-  /** positional insert/delete ops that replay the old order array into the new one, in order. */
+  /** positional insert/delete ops that replay the old order array into the new one, in order.
+   * A moved block is deleted and inserted again under the same id. */
   orderOps: OrderOp[];
 }
 
@@ -33,31 +83,97 @@ export function reconcileBlockIds(
   prevValues: string[],
   nextValues: string[],
   makeId: () => string,
+  origins: BlockOrigins = inferOrigins(prevValues, nextValues),
 ): BlockReconciliation {
-  if (prevValues.length === nextValues.length) {
-    // Same block count: assume index-stable positions (this is what every
-    // editing operation in blockActions.ts that preserves length does), so
-    // only the indices whose content actually changed need writing.
-    const contentWrites: { id: string; value: string }[] = [];
-    for (let i = 0; i < nextValues.length; i++) {
-      if (nextValues[i] !== prevValues[i]) {
-        contentWrites.push({ id: prevIds[i], value: nextValues[i] });
-      }
+  const ids: string[] = [];
+  const contentWrites: { id: string; value: string }[] = [];
+  origins.forEach((from, i) => {
+    const id = from === null ? makeId() : prevIds[from];
+    ids.push(id);
+    if (from === null || prevValues[from] !== nextValues[i]) contentWrites.push({ id, value: nextValues[i] });
+  });
+  const used = new Set(origins);
+  const removedIds = prevIds.filter((_, index) => !used.has(index));
+
+  // Replay as deletes and inserts around the blocks that stay in place. `pos`
+  // is where we are in the order array as it is being transformed.
+  const orderOps: OrderOp[] = [];
+  const staying = longestIncreasing(origins);
+  let pos = 0;
+  let prev = 0;
+  let inserted: string[] = [];
+  const closeGap = (until: number) => {
+    if (until > prev) orderOps.push({ type: "delete", index: pos, count: until - prev });
+    if (inserted.length) orderOps.push({ type: "insert", index: pos, ids: inserted });
+    pos += inserted.length;
+    inserted = [];
+  };
+  origins.forEach((from, i) => {
+    if (from === null || !staying.has(from)) {
+      inserted.push(ids[i]);
+      return;
     }
-    return { ids: prevIds, removedIds: [], contentWrites, orderOps: [] };
-  }
-  return lcsReconcile(prevIds, prevValues, nextValues, makeId);
+    closeGap(from);
+    prev = from + 1;
+    pos++;
+  });
+  closeGap(prevIds.length);
+  return { ids, removedIds, contentWrites, orderOps };
 }
 
-// Longest-common-subsequence match on block content, back-tracked into a
-// keep/insert/delete script, then compressed into positional order ops.
+/** The most blocks that are still in their old relative order: all others moved. */
+function longestIncreasing(origins: BlockOrigins): Set<number> {
+  const tails: number[] = []; // tails[n] ends the best run of n + 1 blocks so far
+  const before = new Map<number, number | undefined>();
+  for (const from of origins) {
+    if (from === null) continue;
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (tails[mid] < from) lo = mid + 1;
+      else hi = mid;
+    }
+    before.set(from, tails[lo - 1]);
+    tails[lo] = from;
+  }
+  const staying = new Set<number>();
+  for (let from = tails.at(-1); from !== undefined; from = before.get(from)) staying.add(from);
+  return staying;
+}
+
+function inferOrigins(prevValues: string[], nextValues: string[]): BlockOrigins {
+  return prevValues.length === nextValues.length
+    ? matchSameCount(prevValues, nextValues)
+    : matchCommon(prevValues, nextValues);
+}
+
+// Same block count: usually one block was edited in place. When several
+// differ, those that only changed places are found by their text.
+function matchSameCount(prevValues: string[], nextValues: string[]): BlockOrigins {
+  const changed = nextValues.map((_, i) => i).filter((i) => prevValues[i] !== nextValues[i]);
+  const origins: BlockOrigins = nextValues.map((_, i) => i);
+  if (changed.length < 2) return origins;
+  const free = new Map<string, number[]>();
+  for (const i of changed) {
+    const same = free.get(prevValues[i]);
+    if (same) same.push(i);
+    else free.set(prevValues[i], [i]);
+  }
+  const moved = new Set<number>();
+  const rest: number[] = [];
+  for (const i of changed) {
+    const from = free.get(nextValues[i])?.shift();
+    if (from === undefined) rest.push(i);
+    else moved.add(origins[i] = from);
+  }
+  for (const i of rest) if (moved.has(i)) origins[i] = null;
+  return origins;
+}
+
+// Longest-common-subsequence match on block content.
 // Blocks are typically few dozen at most, so the O(n*m) DP table is cheap.
-function lcsReconcile(
-  prevIds: string[],
-  prevValues: string[],
-  nextValues: string[],
-  makeId: () => string,
-): BlockReconciliation {
+function matchCommon(prevValues: string[], nextValues: string[]): BlockOrigins {
   const n = prevValues.length;
   const m = nextValues.length;
   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
@@ -67,80 +183,13 @@ function lcsReconcile(
         prevValues[i] === nextValues[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
     }
   }
-
-  const nextIds: string[] = [];
-  const matchedPrevIndices = new Set<number>();
-  const contentWrites: { id: string; value: string }[] = [];
-  const script: Array<"keep" | "delete" | "insert"> = [];
-
+  const origins: BlockOrigins = new Array(m).fill(null);
   let i = 0;
   let j = 0;
   while (i < n && j < m) {
-    if (prevValues[i] === nextValues[j] && dp[i][j] === dp[i + 1][j + 1] + 1) {
-      nextIds.push(prevIds[i]);
-      matchedPrevIndices.add(i);
-      script.push("keep");
-      i++;
-      j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-      script.push("delete");
-      i++;
-    } else {
-      const id = makeId();
-      nextIds.push(id);
-      contentWrites.push({ id, value: nextValues[j] });
-      script.push("insert");
-      j++;
-    }
+    if (prevValues[i] === nextValues[j] && dp[i][j] === dp[i + 1][j + 1] + 1) origins[j++] = i++;
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
   }
-  while (i < n) {
-    script.push("delete");
-    i++;
-  }
-  while (j < m) {
-    const id = makeId();
-    nextIds.push(id);
-    contentWrites.push({ id, value: nextValues[j] });
-    script.push("insert");
-    j++;
-  }
-
-  // Compress the script into positional ops: `pos` tracks where we are in
-  // the order array *as it's being transformed*, so deletes and inserts
-  // land at the right place regardless of how earlier ops already shifted
-  // things (the same idea as applying a text diff as an edit script).
-  const orderOps: OrderOp[] = [];
-  let pos = 0;
-  let k = 0;
-  let nextIdx = 0;
-  while (k < script.length) {
-    const kind = script[k];
-    if (kind === "keep") {
-      pos++;
-      nextIdx++;
-      k++;
-      continue;
-    }
-    if (kind === "delete") {
-      let count = 0;
-      while (k < script.length && script[k] === "delete") {
-        count++;
-        k++;
-      }
-      orderOps.push({ type: "delete", index: pos, count });
-      continue;
-    }
-    // insert run
-    const ids: string[] = [];
-    while (k < script.length && script[k] === "insert") {
-      ids.push(nextIds[nextIdx]);
-      nextIdx++;
-      k++;
-    }
-    orderOps.push({ type: "insert", index: pos, ids });
-    pos += ids.length;
-  }
-
-  const removedIds = prevIds.filter((_, idx) => !matchedPrevIndices.has(idx));
-  return { ids: nextIds, removedIds, contentWrites, orderOps };
+  return origins;
 }

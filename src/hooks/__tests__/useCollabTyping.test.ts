@@ -15,6 +15,7 @@ vi.mock("../../lib/folderSync", () => ({
 vi.mock("../../lib/mistNode", () => ({ currentNodeId: () => "me", createSharedMistNode: vi.fn() }));
 
 import { CollabSession } from "../../lib/collab";
+import { createBlockActions } from "../../lib/blockActions";
 import { joinBlocks } from "../../lib/blocks";
 import { useCollab } from "../useCollab";
 
@@ -220,6 +221,115 @@ describe("typing while a peer has the note open", () => {
     await openWithPeer({ noteId: "join-other", title: "Title", blocks: ["first", "mine"], active: 1 }, ["new", "first"]);
     expect(screen.active).toBeNull();
     expect(screen.blocks).toEqual(["new", "first"]);
+  });
+
+  /** The handlers of the block editor on this side. */
+  const actions = () => createBlockActions({
+    content: screen.content, blocksSnapshot: screen.blocks, activeBlockIndex: screen.active,
+    setContent: () => {}, setBlocksSnapshot: (blocks) => screen.set({ blocks }), setActiveBlockIndex: (active) => screen.set({ active }),
+  });
+  const writeAt = (peer: CollabSession, id: string, value: string) => peer.transact(() => { peer.blockContents.set(id, value); });
+
+  it("leaves the peer's text in its own block when this side reorders blocks", async () => {
+    const peer = await openWithPeer({ noteId: "reorder", title: "Title", blocks: ["one", "two", "three"], active: null });
+    const [one, two, three] = peer.order.toArray();
+    actions().reorderBlock(0, 3);
+    await settle();
+    expect(peer.order.toArray()).toEqual([two, three, one]);
+    writeAt(peer, two, "two, by the peer");
+    await settle();
+    expect(screen.blocks).toEqual(["two, by the peer", "three", "one"]);
+  });
+
+  it("keeps what the peer types while this side's reordering is on its way", async () => {
+    const peer = await openWithPeer({ noteId: "reorder-typing", title: "Title", blocks: ["one", "two", "three"], active: null });
+    const two = peer.order.get(1);
+    actions().reorderBlock(0, 3);
+    writeAt(peer, two, "two, by the peer");
+    await settle();
+    expect(screen.blocks).toEqual(["two, by the peer", "three", "one"]);
+    expect(textOf(peer)).toEqual(["two, by the peer", "three", "one"]);
+  });
+
+  it("keeps typing in the same block when the peer moves it", async () => {
+    const peer = await openWithPeer({ noteId: "moved", title: "Title", blocks: ["one", "mine", "three"], active: 1 });
+    await key("1");
+    peer.transact(() => {
+      const id = peer.order.get(1);
+      peer.order.delete(1);
+      peer.order.insert(0, [id]);
+    });
+    await settle();
+    expect(screen.active).toBe(0);
+    await key("2");
+    await settle();
+    expect(textOf(peer)).toEqual(["mine12", "one", "three"]);
+  });
+
+  it("does not take the empty block the peer is in when this side presses Enter above it", async () => {
+    const peer = await openWithPeer({ noteId: "enter", title: "Title", blocks: ["one", ""], active: 0 });
+    const theirs = peer.order.get(1);
+    actions().splitBlockAtCursor(0, 3);
+    await task();
+    for (const character of "new") await key(character);
+    writeAt(peer, theirs, "theirs");
+    await settle();
+    expect(peer.order.get(2)).toBe(theirs);
+    expect(screen.blocks).toEqual(["one", "new", "theirs"]);
+    expect(textOf(peer)).toEqual(["one", "new", "theirs"]);
+  });
+
+  it("removes the selected empty block, not the one next to it that the peer is in", async () => {
+    const peer = await openWithPeer({ noteId: "remove", title: "Title", blocks: ["one", "", ""], active: null });
+    const theirs = peer.order.get(2);
+    actions().removeBlocks([1]);
+    await settle();
+    expect(peer.order.toArray()[1]).toBe(theirs);
+  });
+
+  it("does not move the peer's empty block when leaving a block with a blank line in it", async () => {
+    const peer = await openWithPeer({ noteId: "leave", title: "Title", blocks: ["one\n\ntwo", "", "three"], active: 0 });
+    const [first, theirs, last] = peer.order.toArray();
+    actions().deactivateBlock();
+    await settle();
+    expect(textOf(peer)).toEqual(["one", "two", "three"]);
+    const ids = peer.order.toArray();
+    expect(ids).not.toContain(theirs);
+    expect([ids[0], ids[2]]).toEqual([first, last]);
+  });
+
+  it("settles on one order when both sides move the same block at once", async () => {
+    const peer = await openWithPeer({ noteId: "both", title: "Title", blocks: ["one", "two", "three"], active: null });
+    const [one, two, three] = peer.order.toArray();
+    actions().reorderBlock(0, 3);
+    peer.transact(() => { peer.order.delete(0); peer.order.insert(1, [one]); });
+    await settle();
+    const order = peer.order.toArray();
+    expect(order.slice().sort()).toEqual([one, two, three].sort());
+    expect(screen.blocks).toEqual(textOf(peer));
+    writeAt(peer, two, "two!");
+    await settle();
+    expect(screen.blocks).toEqual(textOf(peer));
+    expect(screen.blocks).toContain("two!");
+  });
+
+  it("keeps blocks apart that were added and moved before the first sync", async () => {
+    const messages: (() => void)[] = [];
+    const note = { noteId: "join-enter", title: "Title", blocks: ["one", "", "three"], active: 0 };
+    held = messages;
+    const opening = openWithPeer(note);
+    await settle();
+    actions().splitBlockAtCursor(0, 3);
+    await task();
+    actions().reorderBlock(3, 0);
+    await task();
+    held = null;
+    messages.forEach((deliver) => deliver());
+    const peer = await opening;
+    const [one, theirs, three] = ["0", "1", "2"].map((end) => peer.order.toArray().find((id) => id.endsWith(`-${end}`))!);
+    await settle();
+    expect(screen.blocks).toEqual(["three", "one", "", ""]);
+    expect(peer.order.toArray()).toEqual([three, one, expect.any(String), theirs]);
   });
 
   it("does not write the next note into the document of the one just left", async () => {

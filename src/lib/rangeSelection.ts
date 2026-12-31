@@ -1,5 +1,6 @@
 // Text selections that span several rendered blocks: reading them from the DOM
 // and applying copy/delete/paste to the markdown blocks underneath.
+import { filterBlocks, spliceBlocks } from "./blockDiff";
 import { isAtomicBlock, mergeBlockText } from "./blockEditing";
 import { insertPasteAtCursor, joinBlocks } from "./blocks";
 import { sourceOffsetFromRendered } from "./clickOffset";
@@ -38,8 +39,7 @@ export function replaceRange(blocks: string[], { start, end }: BlockRange, inser
   const merged = mergeBlockText(head, tail);
   const joined = merged ? [merged.text] : [head, tail];
   const caret = merged ? merged.caret : head.length;
-  const next = blocks.slice();
-  next.splice(start.index, end.index - start.index + 1, ...joined);
+  const next = spliceBlocks(blocks, start.index, end.index - start.index + 1, ...joined);
   if (!insert) return { blocks: next, activeIndex: start.index, caret };
   return insertPasteAtCursor(next, start.index, caret, caret, insert, { splitIntoBlocks: true });
 }
@@ -48,8 +48,7 @@ export function replaceRange(blocks: string[], { start, end }: BlockRange, inser
 export function replaceBlocks(blocks: string[], indices: number[], insert: string): RangeEdit {
   const selected = new Set(indices);
   const first = Math.min(...indices);
-  const next = blocks.filter((_, i) => !selected.has(i));
-  next.splice(first, 0, "");
+  const next = spliceBlocks(filterBlocks(blocks, (i) => !selected.has(i)), first, 0, "");
   return insertPasteAtCursor(next, first, 0, 0, insert, { splitIntoBlocks: true });
 }
 
@@ -65,9 +64,7 @@ export function undoRangeEdit(
   // Leaving the editor drops empty blocks, which is not a change worth keeping.
   const written = (blocks: string[]) => joinBlocks(blocks.filter((block) => block.trim() !== ""));
   if (written(current) === written(after)) return before;
-  const next = current.slice();
-  next.splice(Math.min(...removed, next.length), 0, ...removed.map((index) => before[index]));
-  return next;
+  return spliceBlocks(current, Math.min(...removed), 0, ...removed.map((index) => before[index]));
 }
 
 /** The current native selection as block offsets, or null unless it starts and

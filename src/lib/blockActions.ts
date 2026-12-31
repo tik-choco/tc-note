@@ -1,5 +1,6 @@
 import { mergeBlockText, scaffoldCaret, splitBlockText } from "./blockEditing";
 import { shiftedCaret, shiftListItems } from "./listIndent";
+import { filterBlocks, pickBlocks, recordOrigins, spliceBlocks, type BlockOrigins } from "./blockDiff";
 import { insertPasteAtCursor, joinBlocks, splitBlocks, type PastePayload } from "./blocks";
 
 // Cross-block caret hand-off: whenever an action activates a *different*
@@ -54,11 +55,22 @@ export function createBlockActions(state: {
     // applyDocToLocalState in useCollab.ts, which now keeps both in sync,
     // but this avoids relying on that invariant holding everywhere.
     const fresh = splitBlocks(joinBlocks(state.blocksSnapshot)).filter((b) => b.trim() !== "");
+    // The first piece of each block continues it. (Pieces differ from `fresh`
+    // when an unclosed fence swallowed the blocks below it.)
+    const from: BlockOrigins = [];
+    const pieces = blocksSnapshot.flatMap((block, index) => {
+      const parts = splitBlocks(block).filter((b) => b.trim() !== "");
+      parts.forEach((_, part) => from.push(part === 0 ? index : null));
+      return parts;
+    });
+    if (pieces.length === fresh.length && pieces.every((piece, i) => piece === fresh[i])) {
+      recordOrigins(fresh, blocksSnapshot, from);
+    }
     setBlocksSnapshot(fresh.length ? fresh : [""]);
   }
 
   function addBlockAtEnd() {
-    const next = [...blocksSnapshot, ""];
+    const next = spliceBlocks(blocksSnapshot, blocksSnapshot.length, 0, "");
     setBlocksSnapshot(next);
     setActiveBlockIndex(next.length - 1);
   }
@@ -86,8 +98,7 @@ export function createBlockActions(state: {
       return;
     }
     const { before, after, caret } = splitBlockText(blocksSnapshot[index], cursor);
-    const next = blocksSnapshot.slice();
-    next.splice(index, 1, before, after);
+    const next = spliceBlocks(blocksSnapshot, index, 1, before, after);
     setBlocksSnapshot(next);
     setContent(joinBlocks(next));
     // The new block is "after" — the text past the split point — so the
@@ -103,8 +114,7 @@ export function createBlockActions(state: {
     const prev = blocksSnapshot[index - 1];
     const merged = mergeBlockText(prev, blocksSnapshot[index]);
     if (merged) {
-      const next = blocksSnapshot.slice();
-      next.splice(index - 1, 2, merged.text);
+      const next = spliceBlocks(blocksSnapshot, index - 1, 2, merged.text);
       setBlocksSnapshot(next);
       setContent(joinBlocks(next));
     }
@@ -124,8 +134,7 @@ export function createBlockActions(state: {
       setActiveBlockIndex(index + 1);
       return;
     }
-    const next = blocksSnapshot.slice();
-    next.splice(index, 2, merged.text);
+    const next = spliceBlocks(blocksSnapshot, index, 2, merged.text);
     setBlocksSnapshot(next);
     setContent(joinBlocks(next));
     // An empty block deleted from its end disappears and the next one takes
@@ -143,8 +152,7 @@ export function createBlockActions(state: {
     const at = blocksSnapshot[index - 1].length + 1 + caret;
     const text = shiftListItems(joined, at, at, 1);
     if (text === null || text === joined) return;
-    const next = blocksSnapshot.slice();
-    next.splice(index - 1, 2, text);
+    const next = spliceBlocks(blocksSnapshot, index - 1, 2, text);
     setBlocksSnapshot(next);
     setContent(joinBlocks(next));
     pendingBlockCaret.target = { index: index - 1, caret: shiftedCaret(joined, text, at) };
@@ -186,11 +194,10 @@ export function createBlockActions(state: {
   // dropped files) so they show that UI right away instead of raw markdown.
   function insertBlocksAfter(index: number, scaffolds: string[], focus: boolean) {
     if (scaffolds.length === 0) return;
-    const next = blocksSnapshot.slice();
     // Inserting from an empty line fills that line instead of leaving it behind.
-    const replace = next[index] !== undefined && next[index].trim() === "";
+    const replace = blocksSnapshot[index]?.trim() === "";
     const at = replace ? index : index + 1;
-    next.splice(at, replace ? 1 : 0, ...scaffolds);
+    const next = spliceBlocks(blocksSnapshot, at, replace ? 1 : 0, ...scaffolds);
     setBlocksSnapshot(next);
     setContent(joinBlocks(next));
     if (focus) pendingBlockCaret.target = { index: at, caret: scaffoldCaret(scaffolds[0]) };
@@ -204,7 +211,7 @@ export function createBlockActions(state: {
   // Removes the given block indices (used by block-selection delete/cut).
   function removeBlocks(indices: number[]) {
     const toRemove = new Set(indices);
-    const next = blocksSnapshot.filter((_, i) => !toRemove.has(i));
+    const next = filterBlocks(blocksSnapshot, (i) => !toRemove.has(i));
     const fresh = next.length ? next : [""];
     setBlocksSnapshot(fresh);
     setContent(joinBlocks(fresh));
@@ -217,10 +224,10 @@ export function createBlockActions(state: {
   // the removal that happens first.
   function reorderBlock(from: number, to: number) {
     if (from === to) return;
-    const next = blocksSnapshot.slice();
-    const [moved] = next.splice(from, 1);
+    const order = blocksSnapshot.map((_, index) => index);
     const insertAt = from < to ? to - 1 : to;
-    next.splice(insertAt, 0, moved);
+    order.splice(insertAt, 0, ...order.splice(from, 1));
+    const next = pickBlocks(blocksSnapshot, order);
     setBlocksSnapshot(next);
     setContent(joinBlocks(next));
     const active = state.activeBlockIndex;

@@ -5,6 +5,7 @@ import { extractOutline } from "../lib/outline";
 import { joinBlocks, splitBlocks } from "../lib/blocks";
 import { collectBibliography } from "../lib/bibtex";
 import { isImeComposing, isOutsideNoteBody } from "../lib/util";
+import { spliceBlocks } from "../lib/blockDiff";
 import { createBlockActions, pendingBlockCaret } from "../lib/blockActions";
 import {
   rangeText,
@@ -302,10 +303,8 @@ export function NotePane(props: {
     clearBlockSelection();
     showToast(t("app.blocksDeleted", { count }), () => {
       if (activeIdRef.current !== noteId) return;
-      const restored = blocksSnapshotRef.current.slice();
-      for (const [index, block] of removed) {
-        restored.splice(Math.min(index, restored.length), 0, block);
-      }
+      const restored = removed.reduce(
+        (blocks, [index, block]) => spliceBlocks(blocks, index, 0, block), blocksSnapshotRef.current);
       session.setBlocksSnapshot(restored);
       session.setContent(joinBlocks(restored));
     });

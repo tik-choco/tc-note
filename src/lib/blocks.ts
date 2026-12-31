@@ -1,3 +1,5 @@
+import { spliceBlocks } from "./blockDiff";
+
 // Splits markdown into block-level chunks on blank lines, while keeping
 // fenced code blocks and own-line $$ display-math fences intact (a blank line
 // inside either fence must not split the block). Each block renders
@@ -104,9 +106,7 @@ export function insertPasteAtCursor(
   const text = pastedText.replace(/\r\n?/g, "\n");
 
   const inline = (value: string, caret: number): InsertPasteResult => {
-    const next = blocks.slice();
-    next[safeIndex] = value;
-    return { blocks: next, activeIndex: safeIndex, caret };
+    return { blocks: spliceBlocks(blocks, safeIndex, 1, value), activeIndex: safeIndex, caret };
   };
 
   if (!options.splitIntoBlocks) {
@@ -129,10 +129,8 @@ export function insertPasteAtCursor(
   const last = segments[segments.length - 1];
   const newBlocks = [before + first, ...middle, last + after];
 
-  const next = blocks.slice();
-  next.splice(safeIndex, 1, ...newBlocks);
   return {
-    blocks: next,
+    blocks: spliceBlocks(blocks, safeIndex, 1, ...newBlocks),
     activeIndex: safeIndex + newBlocks.length - 1,
     caret: last.length,
   };

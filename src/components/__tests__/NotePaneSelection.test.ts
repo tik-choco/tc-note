@@ -31,6 +31,8 @@ vi.mock("../IconPicker", () => ({ IconPicker: () => null }));
 vi.mock("../NoteLoadFailure", () => ({ NoteLoadFailure: () => null }));
 
 import { CollabSession } from "../../lib/collab";
+import { createBlockActions } from "../../lib/blockActions";
+import { reconcileBlockIds } from "../../lib/blockDiff";
 import { joinBlocks } from "../../lib/blocks";
 import type { BlockEditor } from "../BlockEditor";
 import { NotePane } from "../NotePane";
@@ -120,6 +122,23 @@ const removeAt = (index: number) => peer.transact(() => {
   peer.blockContents.delete(peer.order.get(index));
   peer.order.delete(index);
 });
+/** The peer drags a block, and its app writes that as useCollab does. */
+function reorder(from: number, to: number) {
+  const before = theirs() as string[];
+  let after = before;
+  createBlockActions({
+    content: joinBlocks(before), blocksSnapshot: before, activeBlockIndex: null,
+    setContent: () => {}, setBlocksSnapshot: (blocks) => { after = blocks; }, setActiveBlockIndex: () => {},
+  }).reorderBlock(from, to);
+  const { contentWrites, orderOps } = reconcileBlockIds(peer.order.toArray(), before, after, () => crypto.randomUUID());
+  peer.transact(() => {
+    for (const { id, value } of contentWrites) peer.blockContents.set(id, value);
+    for (const op of orderOps) {
+      if (op.type === "delete") peer.order.delete(op.index, op.count);
+      else peer.order.insert(op.index, op.ids);
+    }
+  });
+}
 
 async function select(anchor: number, focus = anchor) {
   editor().onSelectRange(anchor, focus);
@@ -177,6 +196,17 @@ describe("block selection while a peer has the note open", () => {
     expect(selected()).toEqual(["mine"]);
     press("Delete");
     await expectBoth(["last"]);
+  });
+
+  it("deletes the selected block after the peer moves it", async () => {
+    await open(["first", "mine", "last"]);
+    await select(1);
+    reorder(1, 3);
+    await settle();
+    expect(editor().blocks).toEqual(["first", "last", "mine"]);
+    expect(selected()).toEqual(["mine"]);
+    press("Delete");
+    await expectBoth(["first", "last"]);
   });
 
   it("follows the selection through several changes that arrive before the next render", async () => {

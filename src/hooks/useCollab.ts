@@ -7,7 +7,7 @@ import {
   type CollabUser,
   type PeerInfo,
 } from "../lib/collab";
-import { reconcileBlockIds, type BlockReconciliation } from "../lib/blockDiff";
+import { forgetOrigins, originsSince, reconcileBlockIds, type BlockOrigins, type BlockReconciliation } from "../lib/blockDiff";
 import { joinBlocks } from "../lib/blocks";
 import { loadAppSettings } from "../lib/appSettings";
 import { translate } from "../lib/i18n";
@@ -101,15 +101,16 @@ export function followBlock(index: number | null, localIds: string[], remoteIds:
  * them the ids of the same blocks in the shared document. */
 export function adoptJoinIds(localIds: string[], localValues: string[], remoteIds: string[], remoteValues: string[]): string[] {
   const matched = reconcileBlockIds(remoteIds, remoteValues, localValues, () => crypto.randomUUID()).ids;
-  // Blocks of an equally long list are matched by position alone, so compare the text.
+  // Blocks of an equally long list may be matched by position alone, so compare the text.
   return localIds.map((id, i) =>
     remoteIds.includes(id) || remoteValues[remoteIds.indexOf(matched[i])] !== localValues[i] ? id : matched[i]);
 }
 
 // Preserve keystrokes made while the first sync response was in flight.
 // Match the join-time blocks to the incoming IDs, then replay only local changes.
+// `origins` says which join-time block each current one is, when that is known.
 export function replayJoinEdits(session: CollabSession, baseline: { title: string; blocksSnapshot: string[] },
-  current: { title: string; blocksSnapshot: string[] }): void {
+  current: { title: string; blocksSnapshot: string[] }, origins?: BlockOrigins): void {
   const localBlocks = current.blocksSnapshot;
   if (baseline.title === current.title && baseline.blocksSnapshot === localBlocks) return;
   const ids = session.order.toArray();
@@ -120,8 +121,14 @@ export function replayJoinEdits(session: CollabSession, baseline: { title: strin
     if (baseline.blocksSnapshot === localBlocks || (remote.length === localBlocks.length &&
         remote.every((value, i) => value === localBlocks[i]))) return;
     const baseIds = reconcileBlockIds(ids, remote, baseline.blocksSnapshot, makeId).ids;
-    const edits = reconcileBlockIds(baseIds, baseline.blocksSnapshot, localBlocks, makeId);
+    const edits = reconcileBlockIds(baseIds, baseline.blocksSnapshot, localBlocks, makeId, origins);
     const order = [...ids];
+    const place = (id: string) => {
+      const next = edits.ids.slice(edits.ids.indexOf(id) + 1).find(other => order.includes(other));
+      const index = next === undefined ? order.length : order.indexOf(next);
+      session.order.insert(index, [id]);
+      order.splice(index, 0, id);
+    };
     for (const id of edits.removedIds) {
       const index = order.indexOf(id);
       if (index < 0) continue;
@@ -129,16 +136,28 @@ export function replayJoinEdits(session: CollabSession, baseline: { title: strin
       session.order.delete(index);
       session.blockContents.delete(id);
     }
+    // Moved blocks: taken out together, then put back where they are now.
+    const moved = edits.orderOps.flatMap(op => op.type === "insert" ? op.ids : []).filter(id => order.includes(id));
+    for (const id of moved) {
+      const index = order.indexOf(id);
+      order.splice(index, 1);
+      session.order.delete(index);
+    }
+    moved.reverse().forEach(place);
     for (const { id, value } of edits.contentWrites) {
-      if (!order.includes(id)) {
-        const position = edits.ids.indexOf(id);
-        const next = edits.ids.slice(position + 1).find(other => order.includes(other));
-        const index = next === undefined ? order.length : order.indexOf(next);
-        session.order.insert(index, [id]);
-        order.splice(index, 0, id);
-      }
+      if (!order.includes(id)) place(id);
       session.blockContents.set(id, value);
     }
+  });
+}
+
+/** Two peers moving the same block at once each insert its id again. Every peer
+ * keeps the first of them, so all end up with the same order. */
+export function dropRepeatedIds(session: CollabSession): void {
+  const order = session.order.toArray();
+  if (new Set(order).size === order.length) return;
+  session.transact(() => {
+    for (let i = order.length - 1; i >= 0; i--) if (order.indexOf(order[i]) < i) session.order.delete(i);
   });
 }
 
@@ -156,7 +175,7 @@ export function planBlockIds(
   makeId: () => string,
 ): BlockIdPlan {
   if (cached && cached.next === next && cached.base === ids) return cached;
-  return { next, base: ids, diff: reconcileBlockIds(ids, values, next, makeId) };
+  return { next, base: ids, diff: reconcileBlockIds(ids, values, next, makeId, originsSince(values, next)) };
 }
 
 export type RoomSource = "folder" | null;
@@ -210,6 +229,7 @@ export function useCollab(params: UseCollabParams) {
     }
     let timer: ReturnType<typeof setTimeout>;
     let baseline: UseCollabParams | null = latest.current;
+    const baselineIds = ids.current;
     const session = new CollabSession(user, {
       onStatusChange: setStatus,
       onPeersChange: setPeers,
@@ -218,11 +238,15 @@ export function useCollab(params: UseCollabParams) {
         if (writing.current) return;
         const p = latest.current;
         if (current.current !== session || p.noteId !== noteId || p.folderRoomId !== folderRoomId || !session.order.length) return;
+        dropRepeatedIds(session);
         const joining = baseline !== null;
         if (baseline) {
           const before = baseline;
           baseline = null;
-          replayJoinEdits(session, before, p);
+          replayJoinEdits(session, before, p, ids.current.map(id => {
+            const index = baselineIds.indexOf(id);
+            return index < 0 ? null : index;
+          }));
         }
         const nextIds = session.order.toArray();
         if (nextIds.some(id => typeof id !== "string") || new Set(nextIds).size !== nextIds.length) return;
@@ -282,6 +306,7 @@ export function useCollab(params: UseCollabParams) {
     plan.current = null;
     ids.current = diff.ids;
     values.current = blocksSnapshot;
+    forgetOrigins(blocksSnapshot);
     const session = current.current;
     // Right after a switch, the session of the previous note is still there:
     // it is closed by the effect above, which runs later than this one.

@@ -287,6 +287,15 @@ export function LivePreviewEditor(props: Props) {
   // Backspace-merge, or collab re-key remount) is NOT mistaken for the user
   // clicking away. Only genuine blurs deactivate the block.
   const destroyingRef = useRef(false);
+  // A peer may move this block, and the browser takes the focus from an element
+  // that is moved in the page. That happens between this render and the layout
+  // effects below: such a blur is ignored, and the focus is put back.
+  const renderingRef = useRef(false);
+  const hadFocusRef = useRef(false);
+  // Not view.hasFocus, which is false while another window is in front.
+  const isFocused = () => !!viewRef.current && viewRef.current.root.activeElement === viewRef.current.contentDOM;
+  renderingRef.current = true;
+  hadFocusRef.current = isFocused();
   // Latest props, read by the long-lived CM handlers so they never close over
   // a stale render.
   const cb = useRef(props);
@@ -509,6 +518,11 @@ export function LivePreviewEditor(props: Props) {
     return true;
   }
 
+  useLayoutEffect(() => {
+    renderingRef.current = false;
+    if (hadFocusRef.current && !isFocused()) viewRef.current?.focus();
+  });
+
   // Mount the editor once; it lives for as long as this block is active.
   useLayoutEffect(() => {
     const host = hostRef.current;
@@ -577,7 +591,7 @@ export function LivePreviewEditor(props: Props) {
             blur: (e) => {
               // Ignore the blur emitted while the editor is being unmounted
               // programmatically — that's a focus hand-off, not a click-away.
-              if (destroyingRef.current) return false;
+              if (destroyingRef.current || renderingRef.current) return false;
               setToolbarRect(null);
               // Clicking straight into another block focuses that block's
               // rendered div (tabIndex=0) on mousedown, so this blur fires
