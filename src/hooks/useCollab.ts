@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   CollabSession,
   clampUserName,
@@ -170,9 +170,14 @@ export function useCollab(params: UseCollabParams) {
   const latest = useRef(params);
   latest.current = params;
   const current = useRef<CollabSession | null>(null);
+  /** The note and room `current` belongs to. */
+  const currentKey = useRef<string | null>(null);
+  const writing = useRef(false);
   const applied = useRef<{ blocks: string[]; title: string } | null>(null);
   const online = !!folderRoomId && folderSync.livePeers(folderRoomId).length > 0;
   const joined = folderRoomId && folderSync.status(folderRoomId) === "connected";
+
+  const sessionKey = JSON.stringify([folderRoomId, noteId]);
 
   useEffect(() => {
     folderSync.prioritize(folderRoomId);
@@ -187,6 +192,8 @@ export function useCollab(params: UseCollabParams) {
       onStatusChange: setStatus,
       onPeersChange: setPeers,
       onDocChange: () => {
+        // Our own write came from the screen; it has nothing to bring back.
+        if (writing.current) return;
         const p = latest.current;
         if (current.current !== session || p.noteId !== noteId || p.folderRoomId !== folderRoomId || !session.order.length) return;
         if (baseline) {
@@ -210,6 +217,7 @@ export function useCollab(params: UseCollabParams) {
       },
     }, { ensure: async () => folderSync.documentNode(noteId), currentId: currentNodeId });
     current.current = session;
+    currentKey.current = sessionKey;
     void session.join(folderRoomId).then(() => {
       if (current.current !== session) return;
       // Prefer an existing live document. Simultaneous first openers elect
@@ -229,20 +237,28 @@ export function useCollab(params: UseCollabParams) {
     return () => {
       clearTimeout(timer);
       current.current = null;
+      currentKey.current = null;
       session.destroy();
       applied.current = null;
     };
   }, [folderRoomId, noteId, online, joined]);
 
-  useEffect(() => {
+  // A layout effect, so that every render is in the document before the next
+  // key or message is handled. A plain effect waits for a paint, or for the
+  // next render: it then wrote text that was one key old, and that text came
+  // back through onDocChange over the newer key.
+  useLayoutEffect(() => {
     if (applied.current?.blocks === blocksSnapshot && applied.current.title === title) return;
     const { diff } = planBlockIds(plan.current, ids.current, values.current, blocksSnapshot, () => crypto.randomUUID());
     plan.current = null;
     ids.current = diff.ids;
     values.current = blocksSnapshot;
     const session = current.current;
-    if (!session?.order.length) return;
-    session.transact(() => {
+    // Right after a switch, the session of the previous note is still there:
+    // it is closed by the effect above, which runs later than this one.
+    if (!session?.order.length || currentKey.current !== sessionKey) return;
+    writing.current = true;
+    try { session.transact(() => {
       diff.removedIds.forEach(id => session.blockContents.delete(id));
       diff.contentWrites.forEach(({ id, value }) => session.blockContents.set(id, value));
       for (const op of diff.orderOps) {
@@ -250,7 +266,7 @@ export function useCollab(params: UseCollabParams) {
         else session.order.insert(op.index, op.ids);
       }
       session.meta.set("title", title);
-    });
+    }); } finally { writing.current = false; }
   }, [blocksSnapshot, title]);
 
   useEffect(() => { current.current?.setLocalActiveBlock(activeBlockIndex); }, [activeBlockIndex, online]);
