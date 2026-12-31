@@ -60,13 +60,13 @@ export function undoRangeEdit(
   current: string[],
   before: string[],
   after: string[],
-  range: { from: number; to: number },
+  removed: number[],
 ): string[] {
   // Leaving the editor drops empty blocks, which is not a change worth keeping.
   const written = (blocks: string[]) => joinBlocks(blocks.filter((block) => block.trim() !== ""));
   if (written(current) === written(after)) return before;
   const next = current.slice();
-  next.splice(Math.min(range.from, next.length), 0, ...before.slice(range.from, range.to + 1));
+  next.splice(Math.min(...removed, next.length), 0, ...removed.map((index) => before[index]));
   return next;
 }
 

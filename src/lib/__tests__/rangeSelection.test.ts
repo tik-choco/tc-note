@@ -43,11 +43,11 @@ describe("undoRangeEdit", () => {
   const after = replaceRange(blocks, range).blocks;
 
   it("restores the note exactly when nothing changed since", () => {
-    expect(undoRangeEdit(after, blocks, after, { from: 0, to: 2 })).toEqual(blocks);
+    expect(undoRangeEdit(after, blocks, after, [0, 1, 2])).toEqual(blocks);
   });
 
   it("keeps later typing and puts the removed blocks back", () => {
-    expect(undoRangeEdit(["first line typed"], blocks, after, { from: 0, to: 2 })).toEqual([
+    expect(undoRangeEdit(["first line typed"], blocks, after, [0, 1, 2])).toEqual([
       ...blocks,
       "first line typed",
     ]);

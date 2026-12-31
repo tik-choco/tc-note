@@ -1,0 +1,297 @@
+import { h, render } from "preact";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MistNodeLike } from "@tik-choco/mistai";
+
+// The real NotePane with a real shared document and a peer writing into it.
+// Only the views are left out: what BlockEditor is given is what is on screen.
+const mocks = vi.hoisted(() => ({
+  node: undefined as unknown,
+  editor: undefined as unknown,
+  body: "",
+  notes: [{ id: "note", title: "Title", folderId: "folder", cid: "c1", updatedAt: 1 }],
+}));
+vi.mock("../../lib/folderSync", () => ({
+  folderSync: {
+    prioritize: () => {}, livePeers: () => ["peer"], status: () => "connected", documentNode: () => mocks.node,
+  },
+}));
+vi.mock("../../lib/mistNode", () => ({ currentNodeId: () => "me", createSharedMistNode: vi.fn() }));
+vi.mock("../../lib/mistlib", () => ({
+  listNotes: () => mocks.notes, loadNote: async () => mocks.body, saveNote: async () => {}, setNoteFolder: () => {},
+}));
+vi.mock("../../lib/noteDocExport", () => ({ schedulePublishNoteDocIndex: () => {} }));
+vi.mock("../../lib/noteIcons", () => ({ setNoteIcon: () => {} }));
+vi.mock("../../hooks/useBlockDates", () => ({ useBlockDates: () => null }));
+vi.mock("../../hooks/useAppSettings", () => ({
+  useAppSettings: () => ({ language: "en" }), useT: () => (key: string) => key,
+}));
+vi.mock("../BlockEditor", () => ({ BlockEditor: (props: unknown) => { mocks.editor = props; return null; } }));
+vi.mock("../NoteWorkspace", () => ({ NoteWorkspace: (props: { children: unknown }) => props.children }));
+vi.mock("../IconPicker", () => ({ IconPicker: () => null }));
+vi.mock("../NoteLoadFailure", () => ({ NoteLoadFailure: () => null }));
+
+import { CollabSession } from "../../lib/collab";
+import { joinBlocks } from "../../lib/blocks";
+import type { BlockEditor } from "../BlockEditor";
+import { NotePane } from "../NotePane";
+
+type Handler = Parameters<MistNodeLike["onEvent"]>[0];
+const editor = () => mocks.editor as Parameters<typeof BlockEditor>[0];
+const selected = () => [...editor().selectedBlocks].sort((a, b) => a - b).map((i) => editor().blocks[i]);
+const task = () => new Promise<void>((resolve) => setImmediate(resolve));
+const settle = () => new Promise((resolve) => setTimeout(resolve, 120));
+
+/** Just enough of an element for Preact to put the pane's own two in. */
+class FakeElement extends EventTarget {
+  nodeType = 1;
+  childNodes: FakeElement[] = [];
+  parentNode: FakeElement | null = null;
+  attributes = [];
+  namespaceURI = "http://www.w3.org/1999/xhtml";
+  get firstChild() { return this.childNodes[0] ?? null; }
+  get nextSibling(): FakeElement | null { return this.parentNode?.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null; }
+  setAttribute() {}
+  removeAttribute() {}
+  querySelector() { return null; }
+  contains() { return true; }
+  insertBefore(child: FakeElement, before: FakeElement | null) {
+    child.remove();
+    const at = before ? this.childNodes.indexOf(before) : this.childNodes.length;
+    this.childNodes.splice(at, 0, child);
+    child.parentNode = this;
+  }
+  removeChild(child: FakeElement) {
+    this.childNodes.splice(this.childNodes.indexOf(child), 1);
+    child.parentNode = null;
+  }
+  remove() { this.parentNode?.removeChild(this); }
+}
+
+let held: (() => void)[] | null = null;
+let root: FakeElement;
+let peer: CollabSession;
+let undo: (() => void) | undefined;
+let copied: string[];
+let finishCopy: (() => void) | null;
+
+/** The two ends of the note's room. */
+function connect(): MistNodeLike {
+  const handlers: Record<string, Handler | undefined> = {};
+  const end = (me: string, other: string) => ({
+    onEvent: (handler: Handler) => { handlers[me] = handler; },
+    joinRoom: async () => {},
+    leaveRoom: () => { delete handlers[me]; },
+    sendMessage: (_to: string | null, payload: Uint8Array) => {
+      const deliver = () => handlers[other]?.(0, me, payload);
+      if (held) held.push(deliver);
+      else setTimeout(deliver, 0);
+    },
+  }) as unknown as MistNodeLike;
+  mocks.node = end("me", "peer");
+  return end("peer", "me");
+}
+
+async function open(blocks: string[]) {
+  mocks.body = joinBlocks(blocks);
+  const node = connect();
+  peer = new CollabSession({ name: "Peer", color: "#888" }, {}, { ensure: async () => node, currentId: () => "peer" });
+  await peer.join("room");
+  peer.seed("note", "Title", blocks);
+  const props = {
+    id: "main", focused: true, docked: false, initialRef: "note", notes: mocks.notes, files: [], showDates: false,
+    folders: [{ id: "folder", name: "Folder", roomId: "room" }],
+    showToast: (_text: string, action?: () => void) => { undo = action; },
+    setNotes: () => {}, icon: () => undefined, onState: () => {}, onHandle: () => {}, onOpenWikiLink: () => {},
+    onOpenShortcuts: () => {}, onOpenSettings: () => {}, onImportMarkdown: () => {},
+    renderHead: () => null, renderFile: () => null,
+  } as unknown as Parameters<typeof NotePane>[0];
+  render(h(NotePane, props), root as unknown as Element);
+  await settle();
+  expect(editor().blocks).toEqual(blocks);
+}
+
+const theirs = () => peer.order.toArray().map((id) => peer.blockContents.get(id));
+const addAt = (index: number, value: string) => peer.transact(() => {
+  const id = crypto.randomUUID();
+  peer.order.insert(index, [id]);
+  peer.blockContents.set(id, value);
+});
+const removeAt = (index: number) => peer.transact(() => {
+  peer.blockContents.delete(peer.order.get(index));
+  peer.order.delete(index);
+});
+
+async function select(anchor: number, focus = anchor) {
+  editor().onSelectRange(anchor, focus);
+  await settle();
+}
+function press(key: string, modifiers: { shiftKey?: boolean; ctrlKey?: boolean } = {}) {
+  window.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key, ...modifiers }));
+}
+async function expectBoth(blocks: string[]) {
+  await settle();
+  expect(editor().blocks).toEqual(blocks);
+  expect(theirs()).toEqual(blocks);
+}
+
+describe("block selection while a peer has the note open", () => {
+  beforeEach(() => {
+    copied = [];
+    finishCopy = null;
+    undo = undefined;
+    root = new FakeElement();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    vi.stubGlobal("window", Object.assign(new EventTarget(), {
+      setTimeout, clearTimeout, getSelection: () => null,
+    }));
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { createElementNS: () => new FakeElement() }));
+    vi.stubGlobal("Element", FakeElement);
+    vi.stubGlobal("navigator", { clipboard: {
+      writeText: (text: string) => new Promise<void>((resolve) => { copied.push(text); finishCopy = resolve; }),
+    } });
+    vi.spyOn(console, "debug").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    held = null;
+    render(null, root as unknown as Element);
+    peer.destroy();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("deletes the selected block after the peer adds a line above it", async () => {
+    await open(["first", "mine", "last"]);
+    await select(1);
+    addAt(0, "new");
+    await settle();
+    expect(selected()).toEqual(["mine"]);
+    press("Delete");
+    await expectBoth(["new", "first", "last"]);
+  });
+
+  it("deletes the selected block after the peer removes a line above it", async () => {
+    await open(["first", "mine", "last"]);
+    await select(1);
+    removeAt(0);
+    await settle();
+    expect(selected()).toEqual(["mine"]);
+    press("Delete");
+    await expectBoth(["last"]);
+  });
+
+  it("follows the selection through several changes that arrive before the next render", async () => {
+    await open(["first", "a", "b", "last"]);
+    await select(1, 2);
+    const messages: (() => void)[] = held = [];
+    addAt(0, "new 1");
+    addAt(0, "new 2");
+    removeAt(2);
+    held = null;
+    messages.forEach((deliver) => deliver());
+    await settle();
+    expect(selected()).toEqual(["a", "b"]);
+    press("Backspace");
+    await expectBoth(["new 2", "new 1", "last"]);
+  });
+
+  it("keeps the peer's line when Delete comes right after it is shown", async () => {
+    await open(["first", "mine", "last"]);
+    await select(1);
+    const messages: (() => void)[] = held = [];
+    addAt(0, "new");
+    held = null;
+    messages.forEach((deliver) => deliver());
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(editor().blocks).toEqual(["new", "first", "mine", "last"]);
+    press("Delete");
+    await expectBoth(["new", "first", "last"]);
+  });
+
+  it("cuts only the selected block, even if a line arrives while copying", async () => {
+    await open(["first", "mine", "last"]);
+    await select(1);
+    addAt(0, "new 1");
+    await settle();
+    press("x", { ctrlKey: true });
+    await task();
+    addAt(0, "new 2");
+    await settle();
+    finishCopy?.();
+    await expectBoth(["new 2", "new 1", "first", "last"]);
+    expect(copied).toEqual(["mine"]);
+  });
+
+  it("does not select or delete a line the peer adds inside the selection", async () => {
+    await open(["first", "a", "b", "last"]);
+    await select(1, 2);
+    addAt(2, "new");
+    await settle();
+    expect(selected()).toEqual(["a", "b"]);
+    press("Delete");
+    await expectBoth(["first", "new", "last"]);
+    undo!();
+    await expectBoth(["first", "a", "new", "b", "last"]);
+  });
+
+  it("does not repeat the peer's line when a paste over such a selection is undone", async () => {
+    await open(["first", "a", "b", "last"]);
+    await select(1, 2);
+    addAt(2, "new");
+    await settle();
+    document.dispatchEvent(Object.assign(new Event("paste", { cancelable: true }), {
+      clipboardData: { getData: () => "pasted" },
+    }));
+    await expectBoth(["first", "pasted", "new", "last"]);
+    addAt(4, "later");
+    await settle();
+    undo!();
+    await settle();
+    expect(editor().blocks.filter((block) => block === "new")).toHaveLength(1);
+    expect(editor().blocks).toEqual(expect.arrayContaining(["a", "b", "later"]));
+  });
+
+  it("drops the selection when the peer removes the block itself", async () => {
+    await open(["first", "mine", "last"]);
+    await select(1);
+    removeAt(1);
+    await settle();
+    expect(selected()).toEqual([]);
+    press("Delete");
+    await expectBoth(["first", "last"]);
+  });
+
+  it("extends from the same blocks after the peer adds a line above", async () => {
+    await open(["first", "a", "b", "c"]);
+    await select(1, 2);
+    addAt(0, "new");
+    await settle();
+    press("ArrowDown", { shiftKey: true });
+    await settle();
+    expect(selected()).toEqual(["a", "b", "c"]);
+  });
+
+  it("extends from what is left when the peer removes the first selected block", async () => {
+    await open(["first", "a", "b", "c"]);
+    await select(1, 2);
+    removeAt(1);
+    await settle();
+    expect(selected()).toEqual(["b"]);
+    press("ArrowDown", { shiftKey: true });
+    await settle();
+    expect(selected()).toEqual(["b", "c"]);
+  });
+
+  it("measures Shift+click from the block last clicked", async () => {
+    await open(["first", "a", "b"]);
+    editor().onActivate(1);
+    await settle();
+    editor().onDeactivate();
+    await settle();
+    addAt(0, "new");
+    await settle();
+    editor().onShiftSelectBlock(3);
+    await settle();
+    expect(selected()).toEqual(["a", "b"]);
+  });
+});

@@ -88,13 +88,13 @@ export function preserveActiveEdit(
   return next;
 }
 
-/** Where the block being edited is once `remoteIds` is on screen, or null when
- * it is gone: the editor then closes, rather than carry on in whichever block
- * took over its position. */
-export function followActiveBlock(activeIndex: number | null, localIds: string[], remoteIds: string[]): number | null {
-  if (activeIndex === null) return null;
-  const index = remoteIds.indexOf(localIds[activeIndex]);
-  return index < 0 ? null : index;
+/** Where a block (being edited, or selected) is once `remoteIds` is on screen,
+ * or null when it is gone: the editor then closes, rather than carry on in
+ * whichever block took over its position. */
+export function followBlock(index: number | null, localIds: string[], remoteIds: string[]): number | null {
+  if (index === null) return null;
+  const next = remoteIds.indexOf(localIds[index]);
+  return next < 0 ? null : next;
 }
 
 /** Until the first sync the blocks on screen have ids of their own. This gives
@@ -171,6 +171,9 @@ interface UseCollabParams {
   setBlocksSnapshot(blocks: string[]): void;
   activeBlockIndex: number | null;
   setActiveBlockIndex(index: number | null): void;
+  /** A peer's change is about to be shown. `follow` maps the index of a block
+   * to its new one, or to null when the peer removed it. */
+  onRemoteBlocks?(follow: (index: number) => number | null): void;
 }
 
 export function useCollab(params: UseCollabParams) {
@@ -227,7 +230,7 @@ export function useCollab(params: UseCollabParams) {
         if (remote.some(value => typeof value !== "string")) return;
         const localIds = joining ? adoptJoinIds(ids.current, p.blocksSnapshot, nextIds, remote) : ids.current;
         const blocks = preserveActiveEdit(remote, nextIds, p.activeBlockIndex, localIds, p.blocksSnapshot, values.current);
-        const active = followActiveBlock(p.activeBlockIndex, localIds, nextIds);
+        const active = followBlock(p.activeBlockIndex, localIds, nextIds);
         const nextTitle = session.meta.get("title") ?? "";
         if (typeof nextTitle !== "string") return;
         ids.current = nextIds;
@@ -239,6 +242,7 @@ export function useCollab(params: UseCollabParams) {
         p.setContent(joinBlocks(blocks));
         p.setTitle(nextTitle);
         if (active !== p.activeBlockIndex) p.setActiveBlockIndex(active);
+        p.onRemoteBlocks?.((index) => followBlock(index, localIds, nextIds));
       },
     }, { ensure: async () => folderSync.documentNode(noteId), currentId: currentNodeId });
     current.current = session;

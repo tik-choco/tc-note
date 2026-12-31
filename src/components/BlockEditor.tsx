@@ -120,13 +120,14 @@ export function BlockEditor(props: {
 
   // Each block is its own editor, so a mouse drag cannot extend its text
   // selection into a neighbour. Once such a drag reaches another row, select
-  // the blocks it covers instead.
-  const dragSelect = useRef<{ from: number; escalated: boolean } | null>(null);
+  // the blocks it covers instead. The first is kept by id: a peer may add or
+  // remove blocks above it during the drag.
+  const dragSelect = useRef<{ from: string; escalated: boolean } | null>(null);
   const suppressClick = useRef(false);
 
   function handleRowMouseDown(e: JSX.TargetedMouseEvent<HTMLDivElement>, index: number) {
     if (e.button !== 0 || e.shiftKey || !(e.target as HTMLElement).closest(".block-cm")) return;
-    dragSelect.current = { from: index, escalated: false };
+    dragSelect.current = { from: blockIds[index], escalated: false };
     window.addEventListener("mouseup", () => {
       dragSelect.current = null;
       // The click of this drag, if any, fires before the timeout.
@@ -136,12 +137,14 @@ export function BlockEditor(props: {
 
   function handleRowMouseMove(e: JSX.TargetedMouseEvent<HTMLDivElement>, index: number) {
     const drag = dragSelect.current;
-    if (!drag || !(e.buttons & 1) || (!drag.escalated && index === drag.from)) return;
+    if (!drag || !(e.buttons & 1)) return;
+    const from = blockIds.indexOf(drag.from);
+    if (from < 0 || (!drag.escalated && index === from)) return;
     drag.escalated = true;
     suppressClick.current = true;
     e.preventDefault();
     window.getSelection()?.removeAllRanges();
-    props.onSelectRange(drag.from, index);
+    props.onSelectRange(from, index);
   }
 
   // The click that ends such a drag must not clear the selection or start a

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ComponentChildren, JSX } from "preact";
 import { listNotes, type Folder, type NoteMeta } from "../lib/mistlib";
 import { extractOutline } from "../lib/outline";
@@ -12,6 +12,7 @@ import {
   replaceBlocks,
   replaceRange,
   undoRangeEdit,
+  type BlockRange,
   type RangeEdit,
 } from "../lib/rangeSelection";
 import { dateTone, shortDate } from "../lib/blockDates";
@@ -107,12 +108,15 @@ export function NotePane(props: {
     setActiveBlockIndex,
     noteId: activeId,
     folderRoomId: activeFolder?.roomId ?? null,
+    onRemoteBlocks: followSelection,
   });
 
   // Block selection (Cmd/Ctrl+A, Shift+Click, copy/cut/delete). `selectionAnchorRef`
   // is the block a shift-click range is measured from — the last block that was
   // either active for editing or the target of a plain click.
   const [selectedBlocks, setSelectedBlocks] = useState<Set<number>>(new Set());
+  const selectedBlocksRef = useRef(selectedBlocks);
+  selectedBlocksRef.current = selectedBlocks;
   const selectionAnchorRef = useRef<number | null>(null);
   // The moving end of a keyboard (Shift+Arrow) block-range selection — the
   // block the range currently extends *to*, measured from selectionAnchorRef.
@@ -134,6 +138,26 @@ export function NotePane(props: {
     setContent: session.setContent,
     setActiveBlockIndex,
   });
+
+  // Keeps the selection on the same blocks when a peer adds or removes others.
+  // Reads refs only: several updates can arrive before the next render.
+  function followSelection(follow: (index: number) => number | null) {
+    const anchor = selectionAnchorRef.current;
+    const focus = selectionFocusRef.current;
+    selectionAnchorRef.current = anchor === null ? null : follow(anchor);
+    selectionFocusRef.current = focus === null ? null : follow(focus);
+    if (selectedBlocksRef.current.size === 0) return;
+    const kept = Array.from(selectedBlocksRef.current, follow).filter((index) => index !== null);
+    if (kept.length > 0) {
+      // An end that was removed moves to the nearest block still selected.
+      const forward = (anchor ?? 0) <= (focus ?? 0);
+      const ends = [Math.min(...kept), Math.max(...kept)];
+      selectionAnchorRef.current ??= ends[forward ? 0 : 1];
+      selectionFocusRef.current ??= ends[forward ? 1 : 0];
+    }
+    selectedBlocksRef.current = new Set(kept);
+    setSelectedBlocks(selectedBlocksRef.current);
+  }
 
   // Selects every block between anchor and focus (inclusive), recording focus
   // as the moving end so a subsequent Shift+Arrow keeps extending from there.
@@ -186,21 +210,26 @@ export function NotePane(props: {
     pendingBlockCaret.target = { index, caret };
   }
 
-  // Applies a delete or paste over a selection that covered blocks `from`–`to`.
-  function applyRangeEdit(result: RangeEdit, from: number, to: number) {
+  // Applies a delete or paste over a selection that covered the blocks `removed`.
+  function applyRangeEdit(result: RangeEdit, removed: number[]) {
     const noteId = activeId;
     const before = blocksSnapshot;
     session.setBlocksSnapshot(result.blocks);
     session.setContent(joinBlocks(result.blocks));
     window.getSelection()?.removeAllRanges();
     editBlockAt(result.activeIndex, result.caret);
-    showToast(t("app.blocksDeleted", { count: to - from + 1 }), () => {
+    showToast(t("app.blocksDeleted", { count: removed.length }), () => {
       if (activeIdRef.current !== noteId) return;
-      const restored = undoRangeEdit(blocksSnapshotRef.current, before, result.blocks, { from, to });
+      const restored = undoRangeEdit(blocksSnapshotRef.current, before, result.blocks, removed);
       setActiveBlockIndex(null);
       session.setBlocksSnapshot(restored);
       session.setContent(joinBlocks(restored));
     });
+  }
+
+  function applyTextRangeEdit(range: BlockRange, insert?: string) {
+    const count = range.end.index - range.start.index + 1;
+    applyRangeEdit(replaceRange(blocksSnapshot, range, insert), Array.from({ length: count }, (_, i) => range.start.index + i));
   }
 
   function crossBlockSelection() {
@@ -285,7 +314,9 @@ export function NotePane(props: {
   // Selection shortcuts, active only while no block is being edited (plain
   // Cmd/Ctrl+A while editing selects text natively; escalation to block
   // selection is handled inside Block.tsx's own keydown).
-  useEffect(() => {
+  // A layout effect, so that a key right after a peer's change is not handled
+  // with the blocks from before it, which would undo that change.
+  useLayoutEffect(() => {
     // The keyboard belongs to the selected pane only.
     if (!focused || file) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -321,7 +352,7 @@ export function NotePane(props: {
         const range = crossBlockSelection();
         if (!range) return;
         e.preventDefault();
-        applyRangeEdit(replaceRange(blocksSnapshot, range), range.start.index, range.end.index);
+        applyTextRangeEdit(range);
         return;
       }
       // Plain arrows and Enter return from block selection to typing, the way
@@ -349,7 +380,10 @@ export function NotePane(props: {
       }
       if ((e.ctrlKey || e.metaKey) && e.key === "x") {
         e.preventDefault();
-        copySelectedBlocksToClipboard().then(() => deleteSelectedBlocks());
+        // The text is taken before this returns. Deleting only once it is
+        // copied would undo what a peer changed in the meantime.
+        void copySelectedBlocksToClipboard();
+        deleteSelectedBlocks();
         return;
       }
       if (e.key === "Delete" || e.key === "Backspace") {
@@ -368,7 +402,7 @@ export function NotePane(props: {
       e.clipboardData.setData("text/plain", text);
       e.clipboardData.setData("text/markdown", text);
       if (e.type === "cut") {
-        applyRangeEdit(replaceRange(blocksSnapshot, range), range.start.index, range.end.index);
+        applyTextRangeEdit(range);
       }
     }
     function onPaste(e: ClipboardEvent) {
@@ -377,14 +411,14 @@ export function NotePane(props: {
       if (!text) return;
       if (selectedBlocks.size > 0) {
         e.preventDefault();
-        const indices = Array.from(selectedBlocks);
-        applyRangeEdit(replaceBlocks(blocksSnapshot, indices, text), Math.min(...indices), Math.max(...indices));
+        const indices = Array.from(selectedBlocks).sort((a, b) => a - b);
+        applyRangeEdit(replaceBlocks(blocksSnapshot, indices, text), indices);
         return;
       }
       const range = crossBlockSelection();
       if (!range) return;
       e.preventDefault();
-      applyRangeEdit(replaceRange(blocksSnapshot, range, text), range.start.index, range.end.index);
+      applyTextRangeEdit(range, text);
     }
     window.addEventListener("keydown", onKeyDown);
     document.addEventListener("copy", onCopyOrCut);
