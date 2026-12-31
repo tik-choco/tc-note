@@ -53,7 +53,7 @@ export function BlockEditor(props: {
   onMergeNext: (index: number) => void;
   onIndentIntoPrevious: (index: number, caret: number) => void;
   onInsertAfter: (index: number, scaffold: string, focus: boolean) => void;
-  onInsertBlocksAfter: (index: number, scaffolds: string[], focus: boolean) => void;
+  onInsertBlocksAfter: (index: number, scaffolds: string[], focus: boolean, fillEmpty?: boolean) => void;
   /** A dropped file was too large to embed inline (see lib/files.ts) — surfaced as a toast. */
   onFileTooLarge: (name: string) => void;
   /** Dropped or pasted files were not inserted: their note was closed while
@@ -241,8 +241,12 @@ export function BlockEditor(props: {
       }
       if (scaffolds.length === 0) return;
       const { blockIds: ids = [], onInsertBlocksAfter, onFilesNotInserted } = latest.current;
-      if (anchor.ids.length === 0) onFilesNotInserted();
-      else onInsertBlocksAfter(insertionIndex(anchor, position, ids), scaffolds, false);
+      if (anchor.ids.length === 0) return onFilesNotInserted();
+      const after = insertionIndex(anchor, position, ids);
+      // A predecessor used to locate the insertion point may belong to a peer.
+      // Only fill the original target if it was already empty at the start.
+      const fillEmpty = blocks[index]?.trim() === "" && ids[after] === anchor.ids.at(-1);
+      onInsertBlocksAfter(after, scaffolds, false, fillEmpty);
     } finally {
       props.releaseAnchor(anchor);
     }

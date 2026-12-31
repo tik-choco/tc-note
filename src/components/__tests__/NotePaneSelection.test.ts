@@ -582,6 +582,46 @@ describe("block selection while a peer has the note open", () => {
         : ["new", "first", "between", "mine", "image", "last"]);
     });
 
+    it("keeps the empty block a peer inserts just before the drop target during conversion", async () => {
+      await open(["first", "target", "last"]);
+      dropFile(root.all("block-row")[1], 1);
+      addAt(1, "");
+      const id = peer.order.get(1);
+      await settle();
+      finish();
+      await expectBoth(["first", "", "image", "target", "last"]);
+      expect(peer.order.get(1)).toBe(id);
+    });
+
+    it("keeps the empty block above a removed paste target", async () => {
+      await open(["", "target", "last"]);
+      const id = peer.order.get(0);
+      paste(1);
+      removeAt(1);
+      await settle();
+      finish();
+      await expectBoth(["", "image", "last"]);
+      expect(peer.order.get(0)).toBe(id);
+    });
+
+    it("preserves a paste target the peer cleared during conversion", async () => {
+      await open(["first", "target", "last"]);
+      const id = peer.order.get(1);
+      paste(1);
+      peer.transact(() => { peer.blockContents.set(id, ""); });
+      await settle();
+      finish();
+      await expectBoth(["first", "", "image", "last"]);
+      expect(peer.order.get(1)).toBe(id);
+    });
+
+    it("still fills the original empty paste target", async () => {
+      await open(["first", "", "last"]);
+      paste(1);
+      finish();
+      await expectBoth(["first", "image", "last"]);
+    });
+
     it("keeps what both typed in the meantime", async () => {
       await open(["first", "mine", "last"]);
       dropFile(root.all("block-editor")[0], 0);
