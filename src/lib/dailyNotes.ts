@@ -1,7 +1,7 @@
 // Which notes are daily notes, weekly notes or templates. Daily ids keep the
 // format the "today" button has always used, so existing notes stay linked.
 import { createLocalStore, isRecord } from "./localStore";
-import { currentNodeId } from "./mistNode";
+import { currentDeviceId } from "./deviceId";
 import type { Folder, NoteMeta } from "./mistlib";
 
 export type PeriodicKind = "daily" | "weekly";
@@ -41,11 +41,11 @@ export function weekKey(date: Date): string {
 }
 
 export function dailyNoteId(date: Date): string {
-  return `daily-${currentNodeId()}-${dateKey(date)}`;
+  return `daily-${currentDeviceId()}-${dateKey(date)}`;
 }
 
 export function weeklyNoteId(date: Date): string {
-  return `weekly-${currentNodeId()}-${weekKey(date)}`;
+  return `weekly-${currentDeviceId()}-${weekKey(date)}`;
 }
 
 export function periodicKind(id: string): PeriodicKind | null {

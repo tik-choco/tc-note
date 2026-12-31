@@ -100,6 +100,8 @@ export default defineConfig(({ mode }) => {
     },
   },
   test: {
+    // mistseed imports mistlib-web itself; only an inlined package sees the tests' mock of it.
+    server: { deps: { inline: ['@tik-choco/mistseed'] } },
     // Vitest's default excludes don't cover dotfolders like .claude/ — without
     // this, `npm test` from the repo root also picks up and re-runs every
     // test file inside any git worktree checked out under .claude/worktrees/

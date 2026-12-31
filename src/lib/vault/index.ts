@@ -1,5 +1,6 @@
 import { createMistVaultTransport, createVault, loadAppState, saveAppState } from "@tik-choco/mistvault";
 import { storage_add, storage_get } from "@tik-choco/mistlib-web";
+import { currentDeviceId } from "../deviceId";
 import { createSharedMistNode, currentNodeId, ensureMistNode } from "../mistNode";
 import { createVaultAdapter } from "./adapter";
 import { combineVaults } from "./combined";
@@ -46,7 +47,7 @@ export const subscribeFolderVaults = (listener: () => void) => {
 export const prepareDeleteOldFolderHead = (room: string) => folderVaults?.prepareDeleteOldHead(room);
 
 export function startFolderVaults(room: string | null, inviteSetting: unknown) {
-  const scopes = createNoteScopeVaults({ nodeId: currentNodeId(), transportFor });
+  const scopes = createNoteScopeVaults({ nodeId: currentDeviceId(), transportFor });
   folderVaults = scopes;
   if (room) scopes.hint(room, inviteSetting);
   const unsubscribe = scopes.subscribe(notify);

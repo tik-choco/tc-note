@@ -16,7 +16,8 @@ vi.mock("@tik-choco/mistlib-web", () => ({
   }),
   storage_get: async (cid: string) => blobs.get(cid)!,
 }));
-vi.mock("../mistNode", () => ({ ensureMistNode: async () => {}, currentNodeId: () => "self" }));
+vi.mock("../mistNode", () => ({ ensureMistNode: async () => {} }));
+vi.mock("../deviceId", () => ({ currentDeviceId: () => "self" }));
 
 beforeEach(() => {
   vi.stubGlobal("localStorage", memoryStorage());

@@ -35,6 +35,7 @@ const { MockMistNode, instances } = vi.hoisted(() => {
     }
 
     sendMessage(): void {}
+    setConfig(): void {}
 
     /** Test helper: simulates the wasm side firing an event for `roomId`. */
     fire(eventType: number, fromId: string, payload: unknown, roomId: string): void {
@@ -48,7 +49,7 @@ const { MockMistNode, instances } = vi.hoisted(() => {
 
 vi.mock("@tik-choco/mistlib-web", () => ({ MistNode: MockMistNode }));
 
-// mistNode.ts's getPageNodeId() reads/writes localStorage on first use.
+// mistseed keeps the tab's node id in sessionStorage.
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
   return {
@@ -65,6 +66,7 @@ function createMemoryStorage(): Storage {
 
 beforeAll(() => {
   vi.stubGlobal("localStorage", createMemoryStorage());
+  vi.stubGlobal("sessionStorage", createMemoryStorage());
 });
 
 describe("mistai node bridge", () => {
@@ -96,6 +98,23 @@ describe("mistai node bridge", () => {
     consumer.leaveRoom(); expect(leave).toHaveBeenCalledWith("shared-room");
     provider.leaveRoom(); expect(leave).toHaveBeenCalledWith("second-room");
     expect(node.initialized).toBe(true); expect(instances).toHaveLength(1);
+  });
+
+  it("reports a failed join and can join the same room again", async () => {
+    const { createSharedMistNode, currentNodeId } = await import("../mistNode");
+    const node = instances[0];
+    const join = vi.spyOn(node, "joinRoomAsync").mockRejectedValueOnce(new Error("no relay"));
+    const handle = createSharedMistNode(currentNodeId());
+    const events: string[] = [];
+    handle.onEvent((_type, from) => events.push(from));
+    await handle.init();
+    await expect(handle.joinRoom("retry-room")).rejects.toThrow("no relay");
+    await handle.joinRoom("retry-room");
+    expect(join).toHaveBeenCalledTimes(2);
+    node.fire(EVENT_RAW, "peer", new Uint8Array([1]), "retry-room");
+    expect(events).toEqual(["peer"]);
+    handle.leaveRoom();
+    join.mockRestore();
   });
 
   it("keeps the app room active when a vault transport joins and leaves its own room", async () => {

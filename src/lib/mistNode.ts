@@ -1,45 +1,51 @@
-import { MistNode } from "@tik-choco/mistlib-web";
-import { mistSignalingConfig } from "./mistSignaling";
+import type { MistNode } from "@tik-choco/mistlib-web";
 import { createSharedNodeScope, type MistNodeLike } from "@tik-choco/mistai";
+import { acquireRoom, configureNode, currentNodeId, ensureNode, subscribeRoom } from "@tik-choco/mistseed/node";
 
+export { currentNodeId };
 export type NodeEventHandler = (eventType: number, fromId: string, payload: unknown, roomId: string) => void;
-const NODE_ID_KEY = "tc-note:node-id";
-let pageNodeId: string | null = null;
-let node: InstanceType<typeof MistNode> | null = null;
-let initPromise: Promise<InstanceType<typeof MistNode>> | null = null;
+
+// One id per tab, for the network only. Note ids use currentDeviceId() of ./deviceId instead.
+configureNode({ app: "tc-note", nodeIdKey: "tc-note:wire-id" });
+
+/** The page's one node, shared by storage and every room. */
+export const ensureMistNode: () => Promise<MistNode> = ensureNode;
+
+let node: MistNode | null = null;
 let eventHandler: Parameters<MistNodeLike["onEvent"]>[0] | undefined;
+const rooms = new Map<string, () => void>();
 
-export function currentNodeId(): string {
-  if (!pageNodeId) {
-    pageNodeId = localStorage.getItem(NODE_ID_KEY) || crypto.randomUUID();
-    localStorage.setItem(NODE_ID_KEY, pageNodeId);
+// mistseed owns the node and the room leases. mistai's scope stays on top because folder sync and the
+// vault wait for joinRoom() to settle.
+async function joinRoom(roomId: string): Promise<void> {
+  node = await ensureNode();
+  if (rooms.has(roomId)) return;
+  const unsubscribe = subscribeRoom(roomId, (type, from, payload) => eventHandler?.(type, from, payload, roomId));
+  let release = () => {};
+  const leave = () => {
+    if (rooms.get(roomId) === leave) rooms.delete(roomId);
+    unsubscribe();
+    release();
+  };
+  rooms.set(roomId, leave);
+  try {
+    const lease = acquireRoom(roomId);
+    release = lease.release;
+    await lease.ready;
+  } catch (error) {
+    leave();
+    throw error;
   }
-  return pageNodeId;
 }
 
-// Storage and every room share the wrapper's single active node. Install its
-// event slot once; mistai owns event fan-out and room reference counting.
-export async function ensureMistNode(): Promise<InstanceType<typeof MistNode>> {
-  if (node && (node as unknown as { initialized: boolean }).initialized) return node;
-  if (!initPromise) {
-    initPromise = (async () => {
-      if (!node) {
-        node = new MistNode(currentNodeId(), mistSignalingConfig());
-        node.onEvent((type, from, payload, room) => eventHandler?.(type, from, payload, room));
-      }
-      await node.init();
-      return node;
-    })();
-    void initPromise.then(() => { initPromise = null; }, () => { initPromise = null; });
-  }
-  return initPromise;
-}
-
-export const createSharedMistNode = createSharedNodeScope(() => ({
-  init: async () => { await ensureMistNode(); },
+const scope = createSharedNodeScope(() => ({
+  init: async () => { node = await ensureNode(); },
   onEvent: handler => { eventHandler = handler; },
-  joinRoom: async roomId => { const n = await ensureMistNode(); await n.joinRoomAsync(roomId); },
-  joinRoomAsync: async roomId => { const n = await ensureMistNode(); await n.joinRoomAsync(roomId); },
-  leaveRoom: roomId => { if (roomId) node?.leaveRoom(roomId); },
+  joinRoom,
+  joinRoomAsync: joinRoom,
+  leaveRoom: roomId => { if (roomId) rooms.get(roomId)?.(); },
   sendMessage: (toId, payload, delivery, roomId) => { node?.sendMessage(toId, payload, delivery, roomId); },
 }));
+
+/** Every handle is the page's one node, whatever id its caller keeps (mistai passes the stored device id). */
+export const createSharedMistNode = (_nodeId: string): MistNodeLike => scope(currentNodeId());
