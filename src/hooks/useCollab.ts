@@ -88,6 +88,24 @@ export function preserveActiveEdit(
   return next;
 }
 
+/** Where the block being edited is once `remoteIds` is on screen, or null when
+ * it is gone: the editor then closes, rather than carry on in whichever block
+ * took over its position. */
+export function followActiveBlock(activeIndex: number | null, localIds: string[], remoteIds: string[]): number | null {
+  if (activeIndex === null) return null;
+  const index = remoteIds.indexOf(localIds[activeIndex]);
+  return index < 0 ? null : index;
+}
+
+/** Until the first sync the blocks on screen have ids of their own. This gives
+ * them the ids of the same blocks in the shared document. */
+export function adoptJoinIds(localIds: string[], localValues: string[], remoteIds: string[], remoteValues: string[]): string[] {
+  const matched = reconcileBlockIds(remoteIds, remoteValues, localValues, () => crypto.randomUUID()).ids;
+  // Blocks of an equally long list are matched by position alone, so compare the text.
+  return localIds.map((id, i) =>
+    remoteIds.includes(id) || remoteValues[remoteIds.indexOf(matched[i])] !== localValues[i] ? id : matched[i]);
+}
+
 // Preserve keystrokes made while the first sync response was in flight.
 // Match the join-time blocks to the incoming IDs, then replay only local changes.
 export function replayJoinEdits(session: CollabSession, baseline: { title: string; blocksSnapshot: string[] },
@@ -152,6 +170,7 @@ interface UseCollabParams {
   setContent(value: string): void;
   setBlocksSnapshot(blocks: string[]): void;
   activeBlockIndex: number | null;
+  setActiveBlockIndex(index: number | null): void;
 }
 
 export function useCollab(params: UseCollabParams) {
@@ -196,6 +215,7 @@ export function useCollab(params: UseCollabParams) {
         if (writing.current) return;
         const p = latest.current;
         if (current.current !== session || p.noteId !== noteId || p.folderRoomId !== folderRoomId || !session.order.length) return;
+        const joining = baseline !== null;
         if (baseline) {
           const before = baseline;
           baseline = null;
@@ -205,15 +225,20 @@ export function useCollab(params: UseCollabParams) {
         if (nextIds.some(id => typeof id !== "string") || new Set(nextIds).size !== nextIds.length) return;
         const remote = nextIds.map(id => session.blockContents.get(id) ?? "");
         if (remote.some(value => typeof value !== "string")) return;
-        const blocks = preserveActiveEdit(remote, nextIds, p.activeBlockIndex, ids.current, p.blocksSnapshot, values.current);
+        const localIds = joining ? adoptJoinIds(ids.current, p.blocksSnapshot, nextIds, remote) : ids.current;
+        const blocks = preserveActiveEdit(remote, nextIds, p.activeBlockIndex, localIds, p.blocksSnapshot, values.current);
+        const active = followActiveBlock(p.activeBlockIndex, localIds, nextIds);
         const nextTitle = session.meta.get("title") ?? "";
         if (typeof nextTitle !== "string") return;
         ids.current = nextIds;
         values.current = blocks;
         applied.current = { blocks, title: nextTitle };
+        // Another update may come before the next render: it starts from this one.
+        latest.current = { ...p, blocksSnapshot: blocks, title: nextTitle, activeBlockIndex: active };
         p.setBlocksSnapshot(blocks);
         p.setContent(joinBlocks(blocks));
         p.setTitle(nextTitle);
+        if (active !== p.activeBlockIndex) p.setActiveBlockIndex(active);
       },
     }, { ensure: async () => folderSync.documentNode(noteId), currentId: currentNodeId });
     current.current = session;

@@ -104,6 +104,7 @@ export function NotePane(props: {
     setBlocksSnapshot: session.setBlocksSnapshot,
     setContent: session.setContent,
     activeBlockIndex,
+    setActiveBlockIndex,
     noteId: activeId,
     folderRoomId: activeFolder?.roomId ?? null,
   });

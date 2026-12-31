@@ -21,6 +21,9 @@ import { useCollab } from "../useCollab";
 const EVENT_RAW = 0;
 type Handler = Parameters<MistNodeLike["onEvent"]>[0];
 
+/** While set, messages wait here instead, to arrive together in one task. */
+let held: (() => void)[] | null = null;
+
 /** The two ends of one note's room. Messages arrive as tasks of their own. */
 function connect(noteId: string): MistNodeLike {
   const handlers: Record<string, Handler | undefined> = {};
@@ -29,7 +32,9 @@ function connect(noteId: string): MistNodeLike {
     joinRoom: async () => {},
     leaveRoom: () => { delete handlers[me]; },
     sendMessage: (_to: string | null, payload: Uint8Array) => {
-      setTimeout(() => handlers[other]?.(EVENT_RAW, me, payload), 0);
+      const deliver = () => handlers[other]?.(EVENT_RAW, me, payload);
+      if (held) held.push(deliver);
+      else setTimeout(deliver, 0);
     },
   }) as unknown as MistNodeLike;
   nodes.set(noteId, end("me", "peer"));
@@ -47,7 +52,7 @@ function Editor({ initial }: { initial: Note }) {
   const [active, setActive] = useState(initial.active);
   useCollab({
     noteId, folderRoomId: "room", title, blocksSnapshot: blocks, activeBlockIndex: active,
-    setTitle, setContent, setBlocksSnapshot: setBlocks,
+    setTitle, setContent, setBlocksSnapshot: setBlocks, setActiveBlockIndex: setActive,
   });
   screen = {
     noteId, title, blocks, active, content,
@@ -67,17 +72,27 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 120));
 const peers: CollabSession[] = [];
 const textOf = (session: CollabSession) => session.order.toArray().map((id) => session.blockContents.get(id));
 
-async function openWithPeer(note: Note) {
+async function openWithPeer(note: Note, theirs = note.blocks) {
   const peer = new CollabSession({ name: "Peer", color: "#888" }, {}, {
     ensure: async () => connect(note.noteId), currentId: () => "peer",
   });
   peers.push(peer);
   await peer.join("room");
-  peer.seed(note.noteId, note.title, note.blocks);
+  peer.seed(note.noteId, note.title, theirs);
   render(h(Editor, { initial: note }), root);
   await settle();
   return peer;
 }
+
+const addAt = (peer: CollabSession, index: number, value: string) => peer.transact(() => {
+  const id = crypto.randomUUID();
+  peer.order.insert(index, [id]);
+  peer.blockContents.set(id, value);
+});
+const removeAt = (peer: CollabSession, index: number) => peer.transact(() => {
+  peer.blockContents.delete(peer.order.get(index));
+  peer.order.delete(index);
+});
 
 /** One key: the active block gets the character, as in LivePreviewEditor. */
 async function key(character: string) {
@@ -94,6 +109,7 @@ describe("typing while a peer has the note open", () => {
     vi.spyOn(console, "debug").mockImplementation(() => {});
   });
   afterEach(() => {
+    held = null;
     render(null, root);
     for (const peer of peers.splice(0)) peer.destroy();
     vi.restoreAllMocks();
@@ -131,6 +147,79 @@ describe("typing while a peer has the note open", () => {
     await settle();
     expect(screen.blocks).toEqual(["theirs++++", "mine"]);
     expect(textOf(peer)).toEqual(["theirs++++", "mine"]);
+  });
+
+  it("keeps typing in the same block when the peer adds a line above it", async () => {
+    const peer = await openWithPeer({ noteId: "add-above", title: "Title", blocks: ["first", "mine"], active: 1 });
+    await key("1");
+    addAt(peer, 0, "new");
+    await settle();
+    expect(screen.active).toBe(2);
+    await key("2");
+    await settle();
+    expect(screen.blocks).toEqual(["new", "first", "mine12"]);
+    expect(textOf(peer)).toEqual(["new", "first", "mine12"]);
+  });
+
+  it("keeps typing in the same block when the peer removes a line above it", async () => {
+    const peer = await openWithPeer({ noteId: "remove-above", title: "Title", blocks: ["first", "mine", "last"], active: 1 });
+    await key("1");
+    removeAt(peer, 0);
+    await settle();
+    expect(screen.active).toBe(0);
+    await key("2");
+    await settle();
+    expect(screen.blocks).toEqual(["mine12", "last"]);
+    expect(textOf(peer)).toEqual(["mine12", "last"]);
+  });
+
+  it("follows the block through several changes that arrive before the next render", async () => {
+    const peer = await openWithPeer({ noteId: "burst", title: "Title", blocks: ["first", "mine", "last"], active: 1 });
+    const messages: (() => void)[] = held = [];
+    addAt(peer, 0, "new 1");
+    addAt(peer, 0, "new 2");
+    removeAt(peer, 2);
+    held = null;
+    expect(messages.length).toBeGreaterThanOrEqual(3);
+    messages.forEach((deliver) => deliver());
+    await settle();
+    expect(screen.active).toBe(2);
+    await key("1");
+    await settle();
+    expect(textOf(peer)).toEqual(["new 2", "new 1", "mine1", "last"]);
+  });
+
+  it("stays put when the peer changes only what is below", async () => {
+    const peer = await openWithPeer({ noteId: "below", title: "Title", blocks: ["mine", "last"], active: 0 });
+    removeAt(peer, 1);
+    addAt(peer, 1, "new");
+    await settle();
+    await key("1");
+    await settle();
+    expect(textOf(peer)).toEqual(["mine1", "new"]);
+  });
+
+  it("stops editing when the peer removes the block itself", async () => {
+    const peer = await openWithPeer({ noteId: "remove-own", title: "Title", blocks: ["first", "mine", "last"], active: 1 });
+    removeAt(peer, 1);
+    await settle();
+    expect(screen.active).toBeNull();
+    expect(screen.blocks).toEqual(["first", "last"]);
+    expect(textOf(peer)).toEqual(["first", "last"]);
+  });
+
+  it("follows the block when the peer's document has another line above it from the start", async () => {
+    const peer = await openWithPeer({ noteId: "join", title: "Title", blocks: ["first", "mine"], active: 1 }, ["new", "first", "mine"]);
+    expect(screen.active).toBe(2);
+    await key("1");
+    await settle();
+    expect(textOf(peer)).toEqual(["new", "first", "mine1"]);
+  });
+
+  it("does not take a block at the same position for the one being edited", async () => {
+    await openWithPeer({ noteId: "join-other", title: "Title", blocks: ["first", "mine"], active: 1 }, ["new", "first"]);
+    expect(screen.active).toBeNull();
+    expect(screen.blocks).toEqual(["new", "first"]);
   });
 
   it("does not write the next note into the document of the one just left", async () => {
