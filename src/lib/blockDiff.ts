@@ -142,7 +142,7 @@ function longestIncreasing(origins: BlockOrigins): Set<number> {
   return staying;
 }
 
-function inferOrigins(prevValues: string[], nextValues: string[]): BlockOrigins {
+export function inferOrigins(prevValues: string[], nextValues: string[]): BlockOrigins {
   return prevValues.length === nextValues.length
     ? matchSameCount(prevValues, nextValues)
     : matchCommon(prevValues, nextValues);

@@ -67,7 +67,21 @@ const REMOTE_ORIGIN = Symbol("collab-remote");
 // not a plausible NodeId length.
 const ENVELOPE_ID_MAX_LEN = 256;
 
+/** Whether this is one of our own awareness frames: the tag, then a length that
+ * covers exactly the rest. Its client id and clock can happen to read as the
+ * fields of an envelope (one client in 16), and the message was then lost. */
+function isAwarenessFrame(bytes: Uint8Array): boolean {
+  if (bytes[0] !== MSG_AWARENESS) return false;
+  let length = 0;
+  for (let i = 1, unit = 1; i < bytes.length && i <= 5; i++, unit *= 128) {
+    length += (bytes[i] & 127) * unit;
+    if (bytes[i] < 128) return length === bytes.length - i - 1;
+  }
+  return false;
+}
+
 export function peelLegacyEnvelope(bytes: Uint8Array): Uint8Array | null {
+  if (isAwarenessFrame(bytes)) return null;
   let off = 0;
 
   function readVarint(): number | null {
@@ -190,6 +204,9 @@ interface AwarenessState {
   name: string;
   color: string;
   activeBlock: number | null;
+  /** The id of that block in the shared document. Its index goes stale when
+   * blocks are added or removed above it. Older versions do not send it. */
+  activeBlockId?: string;
 }
 
 // How a CollabSession obtains the page's mistlib node — the real
@@ -271,14 +288,29 @@ export class CollabSession {
     seed.destroy();
   }
 
-  setLocalActiveBlock(index: number | null): void {
+  /** Tells peers which block is open here; `id` once it has one they know. */
+  setLocalActiveBlock(index: number | null, id?: string): void {
     const state = (this.awareness.getLocalState() as AwarenessState | null) ?? {
       peerId: this.nodeId ?? "",
       name: this.user.name,
       color: this.user.color,
       activeBlock: null,
     };
-    this.awareness.setLocalState({ ...state, activeBlock: index });
+    if (state.activeBlock === index && state.activeBlockId === id) return;
+    this.awareness.setLocalState({ ...state, activeBlock: index, activeBlockId: id });
+  }
+
+  /** Whether a peer has the block at `index` of `ids` open. A peer that sends
+   * no id, or one not in `ids`, is taken to be at the index it gives. */
+  isPeerEditing(ids: string[], index: number): boolean {
+    for (const [clientId, state] of this.awareness.getStates()) {
+      if (clientId === this.doc.clientID || !state || typeof state !== "object") continue;
+      const { activeBlock, activeBlockId } = state as Partial<AwarenessState>;
+      if (typeof activeBlock !== "number") continue;
+      const at = typeof activeBlockId === "string" ? ids.indexOf(activeBlockId) : -1;
+      if ((at < 0 ? activeBlock : at) === index) return true;
+    }
+    return false;
   }
 
   /** Updates the local user's display name/color, live — peers see it on their next awareness sync. */

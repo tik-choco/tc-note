@@ -4,6 +4,7 @@
 // rendering or mocking framework needed.
 import { describe, it, expect } from "vitest";
 import { createBlockActions, pendingBlockCaret } from "../blockActions";
+import { originsSince } from "../blockDiff";
 import { joinBlocks } from "../blocks";
 
 function makeHarness(initialBlocks: string[]) {
@@ -60,6 +61,19 @@ describe("deactivateBlock", () => {
     const { state, actions } = makeHarness(["", ""]);
     actions.deactivateBlock();
     expect(state.blocksSnapshot).toEqual([""]);
+  });
+
+  it("leaves a block a peer has open as it is and tidies around it", () => {
+    const { state } = makeHarness(["a\n\nb", "", "", "", "```\ncode", "", "c"]);
+    const actions = createBlockActions({
+      ...state, activeBlockIndex: 0, setContent: () => {}, setActiveBlockIndex: () => {},
+      setBlocksSnapshot: (blocks) => { state.blocksSnapshot = blocks; },
+      isPeerEditing: (index) => index === 2 || index === 5,
+    });
+    const before = state.blocksSnapshot;
+    actions.deactivateBlock();
+    expect(state.blocksSnapshot).toEqual(["a", "b", "", "```\ncode", "", "c"]);
+    expect(originsSince(before, state.blocksSnapshot)).toEqual([0, null, 2, 4, 5, 6]);
   });
 
   // The prune renumbers blocks. A click moving focus to another block was

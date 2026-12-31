@@ -298,6 +298,28 @@ describe("typing while a peer has the note open", () => {
     expect([ids[0], ids[2]]).toEqual([first, last]);
   });
 
+  /** The block this side has open, as the peer is told. */
+  const told = (peer: CollabSession) => peer.order.toArray().filter((_, i, ids) => peer.isPeerEditing(ids, i));
+
+  it("tells the peer about a block that was open before joining", async () => {
+    const peer = await openWithPeer({ noteId: "told-join", title: "Title", blocks: ["one", ""], active: 1 });
+    expect(told(peer)).toEqual([peer.order.get(1)]);
+    addAt(peer, 0, "new");
+    expect(told(peer)).toEqual([peer.order.get(2)]);
+  });
+
+  it("tells the peer of a move into a new empty block no later than of the block", async () => {
+    const peer = await openWithPeer({ noteId: "told-enter", title: "Title", blocks: ["one"], active: 0 });
+    let first: string[] | undefined;
+    peer.order.observe(() => { first ??= told(peer); });
+    actions().splitBlockAtCursor(0, 3);
+    await settle();
+    expect(first).toEqual([peer.order.get(1)]);
+    screen.set({ active: null });
+    await settle();
+    expect(told(peer)).toEqual([]);
+  });
+
   it("settles on one order when both sides move the same block at once", async () => {
     const peer = await openWithPeer({ noteId: "both", title: "Title", blocks: ["one", "two", "three"], active: null });
     const [one, two, three] = peer.order.toArray();

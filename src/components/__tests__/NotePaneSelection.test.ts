@@ -353,4 +353,63 @@ describe("block selection while a peer has the note open", () => {
     await settle();
     expect(selected()).toEqual(["a", "b"]);
   });
+
+  describe("leaving a block while the peer is in an empty one", () => {
+    /** The peer goes into a block, as its own useCollab reports it. */
+    const enter = (id: string) => peer.setLocalActiveBlock(peer.order.toArray().indexOf(id), id);
+    const type = (id: string, value: string) => peer.transact(() => { peer.blockContents.set(id, value); });
+    async function edit(index: number) {
+      editor().onActivate(index);
+      await settle();
+    }
+
+    it("keeps that block and what is typed in it, and removes the other empty ones", async () => {
+      await open(["mine"]);
+      addAt(1, ""); addAt(2, ""); addAt(3, ""); addAt(4, "last");
+      await settle();
+      const id = peer.order.get(2);
+      enter(id);
+      await edit(0);
+      editor().onDeactivate();
+      await expectBoth(["mine", "", "last"]);
+      expect(peer.order.get(1)).toBe(id);
+      type(id, "typed");
+      await expectBoth(["mine", "typed", "last"]);
+    });
+
+    it("keeps it when blocks were just added above it, before the peer could say where it is now", async () => {
+      await open(["mine"]);
+      addAt(1, "");
+      await settle();
+      const id = peer.order.get(1);
+      enter(id);
+      await edit(0);
+      editor().onInsertBlocksAfter(0, ["one", "two"], false);
+      await task();
+      editor().onDeactivate();
+      await expectBoth(["mine", "one", "two", ""]);
+      expect(peer.order.get(3)).toBe(id);
+    });
+
+    it("keeps it when the peer's version sends only the index", async () => {
+      await open(["mine"]);
+      addAt(1, "");
+      peer.setLocalActiveBlock(1);
+      await edit(0);
+      editor().onDeactivate();
+      await expectBoth(["mine", ""]);
+    });
+
+    it("removes it once the peer has left it", async () => {
+      await open(["mine"]);
+      addAt(1, "");
+      await settle();
+      enter(peer.order.get(1));
+      await settle();
+      peer.setLocalActiveBlock(null);
+      await edit(0);
+      editor().onDeactivate();
+      await expectBoth(["mine"]);
+    });
+  });
 });

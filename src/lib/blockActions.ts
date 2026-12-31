@@ -1,6 +1,6 @@
 import { mergeBlockText, scaffoldCaret, splitBlockText } from "./blockEditing";
 import { shiftedCaret, shiftListItems } from "./listIndent";
-import { filterBlocks, pickBlocks, recordOrigins, spliceBlocks, type BlockOrigins } from "./blockDiff";
+import { filterBlocks, inferOrigins, pickBlocks, recordOrigins, spliceBlocks, type BlockOrigins } from "./blockDiff";
 import { insertPasteAtCursor, joinBlocks, splitBlocks, type PastePayload } from "./blocks";
 
 // Cross-block caret hand-off: whenever an action activates a *different*
@@ -28,6 +28,8 @@ export function createBlockActions(state: {
   setBlocksSnapshot: (b: string[]) => void;
   setContent: (c: string) => void;
   setActiveBlockIndex: (i: number | null) => void;
+  /** Whether someone else has the block at this index open. */
+  isPeerEditing?: (index: number) => boolean;
 }) {
   const { blocksSnapshot, setBlocksSnapshot, setContent, setActiveBlockIndex } = state;
 
@@ -54,18 +56,38 @@ export function createBlockActions(state: {
     // that only touched blocksSnapshot isn't undone by this blur — see
     // applyDocToLocalState in useCollab.ts, which now keeps both in sync,
     // but this avoids relying on that invariant holding everywhere.
-    const fresh = splitBlocks(joinBlocks(state.blocksSnapshot)).filter((b) => b.trim() !== "");
-    // The first piece of each block continues it. (Pieces differ from `fresh`
-    // when an unclosed fence swallowed the blocks below it.)
+    // A block a peer has open stays as it is, even an empty one: removing it
+    // would close their editor. Only the runs between such blocks are tidied.
+    const fresh: string[] = [];
     const from: BlockOrigins = [];
-    const pieces = blocksSnapshot.flatMap((block, index) => {
-      const parts = splitBlocks(block).filter((b) => b.trim() !== "");
-      parts.forEach((_, part) => from.push(part === 0 ? index : null));
-      return parts;
+    let start = 0;
+    const tidyUntil = (end: number) => {
+      const run = blocksSnapshot.slice(start, end);
+      const tidied = splitBlocks(joinBlocks(run)).filter((b) => b.trim() !== "");
+      // The first piece of each block continues it. (Pieces differ from `tidied`
+      // when an unclosed fence swallowed the blocks below it.)
+      let origins: BlockOrigins = [];
+      const pieces = run.flatMap((block, index) => {
+        const parts = splitBlocks(block).filter((b) => b.trim() !== "");
+        parts.forEach((_, part) => origins.push(part === 0 ? index : null));
+        return parts;
+      });
+      if (pieces.length !== tidied.length || pieces.some((piece, i) => piece !== tidied[i])) {
+        origins = inferOrigins(run, tidied);
+      }
+      const offset = start;
+      fresh.push(...tidied);
+      from.push(...origins.map((index) => (index === null ? null : offset + index)));
+    };
+    blocksSnapshot.forEach((block, index) => {
+      if (!state.isPeerEditing?.(index)) return;
+      tidyUntil(index);
+      fresh.push(block);
+      from.push(index);
+      start = index + 1;
     });
-    if (pieces.length === fresh.length && pieces.every((piece, i) => piece === fresh[i])) {
-      recordOrigins(fresh, blocksSnapshot, from);
-    }
+    tidyUntil(blocksSnapshot.length);
+    recordOrigins(fresh, blocksSnapshot, from);
     setBlocksSnapshot(fresh.length ? fresh : [""]);
   }
 

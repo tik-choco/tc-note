@@ -342,6 +342,14 @@ describe("CollabSession real-time sync", () => {
 });
 
 describe("peelLegacyEnvelope (mistlib-dev#16 double-wrap compat)", () => {
+  it("does not take an awareness message for an envelope, whatever its client id and clock", () => {
+    const json = JSON.stringify({ peerId: "peer", name: "Peer", color: "#888", activeBlock: 1 });
+    const text = [...new TextEncoder().encode(json)];
+    // One client: a 4-byte id, then its clock, where an envelope has the tag for Raw (2).
+    const update = [1, 0x81, 0x82, 0x83, 0x04, 2, text.length, ...text];
+    expect(peelLegacyEnvelope(new Uint8Array([1, update.length, ...update]))).toBeNull();
+  });
+
   it("extracts the inner payload from a double-wrapped OverlayEnvelope", () => {
     const inner = new Uint8Array([0, 1, 2, 3, 4]); // e.g. a MSG_SYNC frame
     const wrapped = doubleWrap("peer-a", "peer-b", inner);

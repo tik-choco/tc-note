@@ -220,6 +220,12 @@ export function useCollab(params: UseCollabParams) {
 
   const sessionKey = JSON.stringify([folderRoomId, noteId]);
 
+  /** Tells peers which block is open here. Before the first sync its id is
+   * known to this side only, so just the index is sent. */
+  function announceActiveBlock(session: CollabSession, index: number | null, blockIds: string[]) {
+    session.setLocalActiveBlock(index, index !== null && session.order.length ? blockIds[index] : undefined);
+  }
+
   useEffect(() => {
     folderSync.prioritize(folderRoomId);
     setPeers([]);
@@ -273,6 +279,8 @@ export function useCollab(params: UseCollabParams) {
     currentKey.current = sessionKey;
     void session.join(folderRoomId).then(() => {
       if (current.current !== session) return;
+      // Joining starts with no block open, but one may have been all along.
+      announceActiveBlock(session, latest.current.activeBlockIndex, ids.current);
       // Prefer an existing live document. Simultaneous first openers elect
       // one seed among the awareness clients editing this particular note.
       const seedOrRequest = () => {
@@ -295,6 +303,14 @@ export function useCollab(params: UseCollabParams) {
       applied.current = null;
     };
   }, [folderRoomId, noteId, online, joined]);
+
+  // Before the effect below, so that peers hear of a move into a new block no
+  // later than of the block itself: they remove empty blocks nobody is in.
+  useLayoutEffect(() => {
+    if (current.current && currentKey.current === sessionKey) {
+      announceActiveBlock(current.current, activeBlockIndex, blockIds);
+    }
+  }, [activeBlockIndex, blockIds]);
 
   // A layout effect, so that every render is in the document before the next
   // key or message is handled. A plain effect waits for a paint, or for the
@@ -323,12 +339,15 @@ export function useCollab(params: UseCollabParams) {
     }); } finally { writing.current = false; }
   }, [blocksSnapshot, title]);
 
-  useEffect(() => { current.current?.setLocalActiveBlock(activeBlockIndex); }, [activeBlockIndex, online]);
+  /** Whether a peer has the block at `index` on this screen open. */
+  function isPeerEditing(index: number): boolean {
+    return currentKey.current === sessionKey && !!current.current?.isPeerEditing(blockIds, index);
+  }
   function updateUser(next: CollabUser) {
     const value = { name: clampUserName(next.name), color: normalizeColor(next.color) };
     setUser(value);
     try { setRevisedItem(USER_KEY, JSON.stringify(value)); } catch { /* Session-only identity. */ }
     current.current?.setUser(value);
   }
-  return { status, peers, blockIds, user, updateUser };
+  return { status, peers, blockIds, isPeerEditing, user, updateUser };
 }
