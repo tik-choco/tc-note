@@ -43,7 +43,7 @@ function connect(noteId: string): MistNodeLike {
 }
 
 interface Note { noteId: string; title: string; blocks: string[]; active: number | null }
-let screen: Note & { content: string; set(note: Partial<Note>): void };
+let screen: Note & { hasLivePeers: () => boolean; content: string; set(note: Partial<Note>): void };
 
 function Editor({ initial }: { initial: Note }) {
   const [noteId, setNoteId] = useState(initial.noteId);
@@ -51,12 +51,12 @@ function Editor({ initial }: { initial: Note }) {
   const [content, setContent] = useState(joinBlocks(initial.blocks));
   const [blocks, setBlocks] = useState(initial.blocks);
   const [active, setActive] = useState(initial.active);
-  useCollab({
+  const { hasLivePeers } = useCollab({
     noteId, folderRoomId: "room", title, blocksSnapshot: blocks, activeBlockIndex: active,
     setTitle, setContent, setBlocksSnapshot: setBlocks, setActiveBlockIndex: setActive,
   });
   screen = {
-    noteId, title, blocks, active, content,
+    noteId, title, blocks, active, content, hasLivePeers,
     set(next) {
       if (next.noteId !== undefined) setNoteId(next.noteId);
       if (next.title !== undefined) setTitle(next.title);
@@ -225,7 +225,7 @@ describe("typing while a peer has the note open", () => {
 
   /** The handlers of the block editor on this side. */
   const actions = () => createBlockActions({
-    content: screen.content, blocksSnapshot: screen.blocks, activeBlockIndex: screen.active,
+    hasLivePeers: screen.hasLivePeers, content: screen.content, blocksSnapshot: screen.blocks, activeBlockIndex: screen.active,
     setContent: () => {}, setBlocksSnapshot: (blocks) => screen.set({ blocks }), setActiveBlockIndex: (active) => screen.set({ active }),
   });
   const writeAt = (peer: CollabSession, id: string, value: string) => peer.transact(() => { peer.blockContents.set(id, value); });
@@ -292,10 +292,8 @@ describe("typing while a peer has the note open", () => {
     const [first, theirs, last] = peer.order.toArray();
     actions().deactivateBlock();
     await settle();
-    expect(textOf(peer)).toEqual(["one", "two", "three"]);
-    const ids = peer.order.toArray();
-    expect(ids).not.toContain(theirs);
-    expect([ids[0], ids[2]]).toEqual([first, last]);
+    expect(textOf(peer)).toEqual(["one", "two", "", "three"]);
+    expect(peer.order.toArray()).toEqual([first, expect.any(String), theirs, last]);
   });
 
   /** The block this side has open, as the peer is told. */

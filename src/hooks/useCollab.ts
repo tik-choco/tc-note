@@ -215,7 +215,10 @@ export function useCollab(params: UseCollabParams) {
   const currentKey = useRef<string | null>(null);
   const writing = useRef(false);
   const applied = useRef<{ blocks: string[]; title: string } | null>(null);
-  const online = !!folderRoomId && folderSync.livePeers(folderRoomId).length > 0;
+  function hasLivePeers() {
+    return !!folderRoomId && folderSync.livePeers(folderRoomId).length > 0;
+  }
+  const online = hasLivePeers();
   const joined = folderRoomId && folderSync.status(folderRoomId) === "connected";
 
   const sessionKey = JSON.stringify([folderRoomId, noteId]);
@@ -349,5 +352,5 @@ export function useCollab(params: UseCollabParams) {
     try { setRevisedItem(USER_KEY, JSON.stringify(value)); } catch { /* Session-only identity. */ }
     current.current?.setUser(value);
   }
-  return { status, peers, blockIds, isPeerEditing, user, updateUser };
+  return { status, peers, blockIds, isPeerEditing, hasLivePeers, user, updateUser };
 }

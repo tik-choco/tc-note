@@ -139,6 +139,7 @@ export function NotePane(props: {
     setContent: session.setContent,
     setActiveBlockIndex,
     isPeerEditing: collab.isPeerEditing,
+    hasLivePeers: collab.hasLivePeers,
   });
 
   // Keeps the selection on the same blocks when a peer adds or removes others.

@@ -30,6 +30,7 @@ export function createBlockActions(state: {
   setActiveBlockIndex: (i: number | null) => void;
   /** Whether someone else has the block at this index open. */
   isPeerEditing?: (index: number) => boolean;
+  hasLivePeers?: () => boolean;
 }) {
   const { blocksSnapshot, setBlocksSnapshot, setContent, setActiveBlockIndex } = state;
 
@@ -58,6 +59,9 @@ export function createBlockActions(state: {
     // but this avoids relying on that invariant holding everywhere.
     // A block a peer has open stays as it is, even an empty one: removing it
     // would close their editor. Only the runs between such blocks are tidied.
+    // Awareness can lag behind a peer opening or switching blocks. Check the
+    // connection at blur time and keep every blank block until we're alone.
+    const keepEmpty = state.hasLivePeers?.();
     const fresh: string[] = [];
     const from: BlockOrigins = [];
     let start = 0;
@@ -80,7 +84,8 @@ export function createBlockActions(state: {
       from.push(...origins.map((index) => (index === null ? null : offset + index)));
     };
     blocksSnapshot.forEach((block, index) => {
-      if (!state.isPeerEditing?.(index)) return;
+      const preserve = (keepEmpty && block.trim() === "") || state.isPeerEditing?.(index);
+      if (!preserve) return;
       tidyUntil(index);
       fresh.push(block);
       from.push(index);

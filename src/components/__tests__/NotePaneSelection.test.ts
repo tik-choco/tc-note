@@ -5,6 +5,7 @@ import type { MistNodeLike } from "@tik-choco/mistai";
 // The real NotePane with a real shared document and a peer writing into it.
 // Only the views are left out: what BlockEditor is given is what is on screen.
 const mocks = vi.hoisted(() => ({
+  connected: true,
   node: undefined as unknown,
   editor: undefined as unknown,
   body: "",
@@ -12,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../../lib/folderSync", () => ({
   folderSync: {
-    prioritize: () => {}, livePeers: () => ["peer"], status: () => "connected", documentNode: () => mocks.node,
+    prioritize: () => {}, livePeers: () => mocks.connected ? ["peer"] : [], status: () => "connected", documentNode: () => mocks.node,
   },
 }));
 vi.mock("../../lib/mistNode", () => ({ currentNodeId: () => "me", createSharedMistNode: vi.fn() }));
@@ -155,6 +156,7 @@ async function expectBoth(blocks: string[]) {
 
 describe("block selection while a peer has the note open", () => {
   beforeEach(() => {
+    mocks.connected = true;
     copied = [];
     finishCopy = null;
     undo = undefined;
@@ -363,7 +365,26 @@ describe("block selection while a peer has the note open", () => {
       await settle();
     }
 
-    it("keeps that block and what is typed in it, and removes the other empty ones", async () => {
+    it("keeps the peer's editor open when its editing announcement is delayed", async () => {
+      await open(["mine"]);
+      addAt(1, "");
+      await edit(0);
+      const id = peer.order.get(1);
+      const delayed: (() => void)[] = [];
+      held = delayed;
+      enter(id);
+      held = null;
+      expect(delayed.length).toBeGreaterThan(0);
+
+      editor().onDeactivate();
+      await settle();
+      expect(peer.order.toArray()[1]).toBe(id);
+      delayed.forEach(deliver => deliver());
+      type(id, "typed");
+      await expectBoth(["mine", "typed"]);
+    });
+
+    it("keeps all empty blocks while the peer could switch between them", async () => {
       await open(["mine"]);
       addAt(1, ""); addAt(2, ""); addAt(3, ""); addAt(4, "last");
       await settle();
@@ -371,10 +392,10 @@ describe("block selection while a peer has the note open", () => {
       enter(id);
       await edit(0);
       editor().onDeactivate();
-      await expectBoth(["mine", "", "last"]);
-      expect(peer.order.get(1)).toBe(id);
+      await expectBoth(["mine", "", "", "", "last"]);
+      expect(peer.order.get(2)).toBe(id);
       type(id, "typed");
-      await expectBoth(["mine", "typed", "last"]);
+      await expectBoth(["mine", "", "typed", "", "last"]);
     });
 
     it("keeps it when blocks were just added above it, before the peer could say where it is now", async () => {
@@ -400,7 +421,7 @@ describe("block selection while a peer has the note open", () => {
       await expectBoth(["mine", ""]);
     });
 
-    it("removes it once the peer has left it", async () => {
+    it("resumes pruning after the peer disconnects", async () => {
       await open(["mine"]);
       addAt(1, "");
       await settle();
@@ -408,8 +429,10 @@ describe("block selection while a peer has the note open", () => {
       await settle();
       peer.setLocalActiveBlock(null);
       await edit(0);
+      mocks.connected = false;
       editor().onDeactivate();
-      await expectBoth(["mine"]);
+      await settle();
+      expect(editor().blocks).toEqual(["mine"]);
     });
   });
 });
