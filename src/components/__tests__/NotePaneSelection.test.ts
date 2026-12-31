@@ -198,6 +198,35 @@ describe("block selection while a peer has the note open", () => {
     await expectBoth(["last"]);
   });
 
+  describe.each(["Delete", "cut"])("%s with consecutive identical blocks", (action) => {
+    it.each(["adds", "removes"])("keeps the other IDs when the peer %s a line above", async (change) => {
+      await open(["first", "same", "same", "same", "last"]);
+      const target = peer.order.get(2);
+      await select(2);
+      if (change === "adds") addAt(1, "same");
+      else removeAt(0);
+      await settle();
+
+      const before = peer.order.toArray();
+      expect(editor().blockIds).toEqual(before);
+      expect([...editor().selectedBlocks]).toEqual([before.indexOf(target)]);
+      const remaining = before.filter((id) => id !== target);
+      const blocks = remaining.map((id) => peer.blockContents.get(id)!);
+
+      if (action === "cut") {
+        press("x", { ctrlKey: true });
+        finishCopy?.();
+        expect(copied).toEqual(["same"]);
+      } else {
+        press("Delete");
+      }
+      await expectBoth(blocks);
+      expect(editor().blockIds).toEqual(remaining);
+      expect(peer.order.toArray()).toEqual(remaining);
+      expect(peer.blockContents.has(target)).toBe(false);
+    });
+  });
+
   it("deletes the selected block after the peer moves it", async () => {
     await open(["first", "mine", "last"]);
     await select(1);
