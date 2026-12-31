@@ -71,6 +71,7 @@ export const zhHant: Record<BaseTranslationKey, Entry> = {
   "blockEditor.insertBelow": "在下方新增區塊",
   "blockEditor.addNewBlock": "新增新區塊",
   "blockEditor.dragToReorder": "拖動以重新排序",
+  "blockEditor.filesNotInserted": "處理期間筆記已關閉，因此未能新增檔案",
   "blockEditor.fileTooLarge": (params) => `"${params.name}" 太大，無法新增（最大 4MB）`,
 
   "noteList.empty": "暫無筆記",

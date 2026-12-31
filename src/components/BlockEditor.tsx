@@ -2,6 +2,7 @@ import type { Ref } from "preact";
 import type { ComponentChildren, JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
 import type { PastePayload } from "../lib/blocks";
+import { anchorIndex, insertionIndex, type BlockAnchor } from "../lib/blockDiff";
 import type { BibtexEntry } from "../lib/bibtex";
 import { fileToMarkdown, renameGenericClipboardImage } from "../lib/files";
 import { syncDroppedFileToTcStorage } from "../lib/storageDriveInbox";
@@ -37,6 +38,9 @@ export function BlockEditor(props: {
   /** Stable per-block ids parallel to `blocks`, from useCollab — used as row keys so a
    *  remote insert/delete (which shifts indices) doesn't remount/mismap the focused block. */
   blockIds?: string[];
+  /** Remembers a block across a drag or a file conversion (see useCollab). */
+  anchorBlock: (index: number) => BlockAnchor;
+  releaseAnchor: (anchor: BlockAnchor) => void;
   activeBlockIndex: number | null;
   onActivate: (index: number) => void;
   /** Enter / ArrowDown from the title — put the caret at the top of the body. */
@@ -52,6 +56,9 @@ export function BlockEditor(props: {
   onInsertBlocksAfter: (index: number, scaffolds: string[], focus: boolean) => void;
   /** A dropped file was too large to embed inline (see lib/files.ts) — surfaced as a toast. */
   onFileTooLarge: (name: string) => void;
+  /** Dropped or pasted files were not inserted: their note was closed while
+   *  they were being converted. */
+  onFilesNotInserted: () => void;
   /** A pasted image (Ctrl+V of a screenshot) is being resized/encoded and is
    *  taking a while — surfaced as a toast (imagePaste.processing). Optional:
    *  the paste still completes without it, just silently. */
@@ -93,7 +100,6 @@ export function BlockEditor(props: {
     onSplit,
     onMergeIntoPrevious,
     onInsertAfter,
-    onInsertBlocksAfter,
     onFileTooLarge,
     onImagePasteProcessing,
     onImagePasteFailed,
@@ -109,6 +115,13 @@ export function BlockEditor(props: {
     bibliography,
   } = props;
   const t = useT();
+  // For what finishes after a wait: by then the props of the render it began in
+  // are old, and writing with them would undo every change made since.
+  const latest = useRef(props);
+  latest.current = props;
+  // The block being dragged. `data` is what the drag carries, to tell it from
+  // text dragged in from elsewhere.
+  const dragged = useRef<{ data: string; anchor: BlockAnchor } | null>(null);
   const [dropIndicator, setDropIndicator] = useState<DropIndicator>(null);
   // The last block, when empty, already invites typing (either as the
   // "クリックして入力を開始..." placeholder or an active textarea) — showing
@@ -179,10 +192,17 @@ export function BlockEditor(props: {
   }
 
   function handleDragStart(e: JSX.TargetedDragEvent<HTMLButtonElement>, index: number) {
-    e.dataTransfer?.setData("text/plain", String(index));
+    endDrag();
+    dragged.current = { data: String(index), anchor: props.anchorBlock(index) };
+    e.dataTransfer?.setData("text/plain", dragged.current.data);
     if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
     // A stale multi-block selection highlight shouldn't linger during a drag.
     onClearSelection();
+  }
+
+  function endDrag() {
+    if (dragged.current) props.releaseAnchor(dragged.current.anchor);
+    dragged.current = null;
   }
 
   function handleRowDragOver(e: JSX.TargetedDragEvent<HTMLDivElement>, index: number) {
@@ -204,31 +224,40 @@ export function BlockEditor(props: {
   // Shared core of the drop and paste image-embed paths: encodes each file
   // to a markdown scaffold (resizing images that are too big to embed
   // inline — see lib/imageResize.ts, invoked inside fileToMarkdown) and
-  // splices the successful ones in right after `afterIndex`, the same
-  // insert-blocks action the "+" menu uses. A file that's still too large
-  // after resizing reports via `onTooLarge` instead of being inserted. Kept
-  // as one function (rather than duplicated per caller) so a pasted image
-  // and a dropped image always end up in exactly the same state.
-  async function embedFiles(files: File[], afterIndex: number, onTooLarge: (name: string) => void) {
-    const results = await Promise.all(files.map(fileToMarkdown));
-    const scaffolds: string[] = [];
-    for (const result of results) {
-      if ("tooLarge" in result) onTooLarge(result.name);
-      else scaffolds.push(result.markdown);
+  // splices the successful ones in `position` the block at `index`, wherever
+  // that block is by then, with the same insert-blocks action the "+" menu
+  // uses. A file that's still too large after resizing reports via
+  // `onTooLarge` instead of being inserted. Kept as one function (rather than
+  // duplicated per caller) so a pasted image and a dropped image always end up
+  // in exactly the same state.
+  async function embedFiles(files: File[], index: number, position: "before" | "after", onTooLarge: (name: string) => void) {
+    const anchor = props.anchorBlock(index);
+    try {
+      const results = await Promise.all(files.map(fileToMarkdown));
+      const scaffolds: string[] = [];
+      for (const result of results) {
+        if ("tooLarge" in result) onTooLarge(result.name);
+        else scaffolds.push(result.markdown);
+      }
+      if (scaffolds.length === 0) return;
+      const { blockIds: ids = [], onInsertBlocksAfter, onFilesNotInserted } = latest.current;
+      if (anchor.ids.length === 0) onFilesNotInserted();
+      else onInsertBlocksAfter(insertionIndex(anchor, position, ids), scaffolds, false);
+    } finally {
+      props.releaseAnchor(anchor);
     }
-    if (scaffolds.length > 0) onInsertBlocksAfter(afterIndex, scaffolds, false);
   }
 
   // Dropped files are embedded as data-URL markdown and spliced in as new
-  // blocks right after `afterIndex` (see embedFiles above). Separately (and
+  // blocks next to the row at `index` (see embedFiles above). Separately (and
   // independent of the note-embed size cap), each file is also mirrored
   // into tc-storage's drive on a best-effort basis, published via the shared
   // bus rather than written to tc-storage's own storage directly — see
   // storageDriveInbox.ts for why that needs its own encrypted-upload step
   // rather than just writing the same markdown/data-URL there too.
-  async function insertDroppedFiles(files: FileList, afterIndex: number) {
+  async function insertDroppedFiles(files: FileList, index: number, position: "before" | "after") {
     const fileList = Array.from(files);
-    await embedFiles(fileList, afterIndex, onFileTooLarge);
+    await embedFiles(fileList, index, position, onFileTooLarge);
     for (const file of fileList) void syncDroppedFileToTcStorage(file);
   }
 
@@ -250,7 +279,7 @@ export function BlockEditor(props: {
       : undefined;
     try {
       const named = renameGenericClipboardImage(file);
-      await embedFiles([named], index, onImagePasteTooLarge ?? onFileTooLarge);
+      await embedFiles([named], index, "after", onImagePasteTooLarge ?? onFileTooLarge);
       void syncDroppedFileToTcStorage(named);
     } catch {
       onImagePasteFailed?.();
@@ -267,13 +296,15 @@ export function BlockEditor(props: {
     const files = e.dataTransfer?.files;
     if (files && files.length > 0) {
       e.stopPropagation();
-      void insertDroppedFiles(files, position === "after" ? index : index - 1);
+      void insertDroppedFiles(files, index, position);
       return;
     }
     const raw = e.dataTransfer?.getData("text/plain");
-    if (raw == null || raw === "") return;
-    const from = Number(raw);
-    if (Number.isNaN(from)) return;
+    if (!dragged.current || raw !== dragged.current.data) return;
+    const from = anchorIndex(dragged.current.anchor, blockIds);
+    endDrag();
+    // The peer removed it during the drag.
+    if (from < 0) return;
     const target = position === "after" ? index + 1 : index;
     onReorder(from, target);
   }
@@ -291,7 +322,7 @@ export function BlockEditor(props: {
     const files = e.dataTransfer?.files;
     if (!files || files.length === 0) return;
     e.preventDefault();
-    void insertDroppedFiles(files, blocks.length - 1);
+    void insertDroppedFiles(files, blocks.length - 1, "after");
   }
 
   return (
@@ -327,7 +358,10 @@ export function BlockEditor(props: {
             class="block-drag-handle"
             draggable
             onDragStart={(e) => handleDragStart(e, i)}
-            onDragEnd={() => setDropIndicator(null)}
+            onDragEnd={() => {
+              endDrag();
+              setDropIndicator(null);
+            }}
             title={t("blockEditor.dragToReorder")}
             aria-label={t("blockEditor.dragToReorder")}
           >

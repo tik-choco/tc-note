@@ -570,6 +570,8 @@ export function NotePane(props: {
             onTitleChange={session.setTitle}
             blocks={blocksSnapshot}
             blockIds={collab.blockIds}
+            anchorBlock={collab.anchorBlock}
+            releaseAnchor={collab.releaseAnchor}
             activeBlockIndex={activeBlockIndex}
             onActivate={handleActivateBlock}
             onEnterBody={handleEnterBody}
@@ -584,6 +586,7 @@ export function NotePane(props: {
             onInsertAfter={blockActions.insertBlockAfter}
             onInsertBlocksAfter={blockActions.insertBlocksAfter}
             onFileTooLarge={(name) => showToast(t("blockEditor.fileTooLarge", { name }))}
+            onFilesNotInserted={() => showToast(t("blockEditor.filesNotInserted"))}
             onImagePasteProcessing={() => showToast(t("imagePaste.processing"))}
             onImagePasteFailed={() => showToast(t("imagePaste.failed"))}
             onImagePasteTooLarge={(name) => showToast(t("imagePaste.tooLarge", { name }))}

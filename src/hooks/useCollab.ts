@@ -7,7 +7,7 @@ import {
   type CollabUser,
   type PeerInfo,
 } from "../lib/collab";
-import { forgetOrigins, originsSince, reconcileBlockIds, type BlockOrigins, type BlockReconciliation } from "../lib/blockDiff";
+import { forgetOrigins, originsSince, reconcileBlockIds, type BlockAnchor, type BlockOrigins, type BlockReconciliation } from "../lib/blockDiff";
 import { joinBlocks } from "../lib/blocks";
 import { loadAppSettings } from "../lib/appSettings";
 import { translate } from "../lib/i18n";
@@ -214,6 +214,7 @@ export function useCollab(params: UseCollabParams) {
   /** The note and room `current` belongs to. */
   const currentKey = useRef<string | null>(null);
   const writing = useRef(false);
+  const anchors = useRef(new Set<BlockAnchor>());
   const applied = useRef<{ blocks: string[]; title: string } | null>(null);
   function hasLivePeers() {
     return !!folderRoomId && folderSync.livePeers(folderRoomId).length > 0;
@@ -266,6 +267,10 @@ export function useCollab(params: UseCollabParams) {
         const active = followBlock(p.activeBlockIndex, localIds, nextIds);
         const nextTitle = session.meta.get("title") ?? "";
         if (typeof nextTitle !== "string") return;
+        if (joining) {
+          const adopted = new Map(ids.current.map((id, i) => [id, localIds[i]]));
+          for (const anchor of anchors.current) anchor.ids = anchor.ids.map(id => adopted.get(id) ?? id);
+        }
         ids.current = nextIds;
         values.current = blocks;
         applied.current = { blocks, title: nextTitle };
@@ -342,6 +347,23 @@ export function useCollab(params: UseCollabParams) {
     }); } finally { writing.current = false; }
   }, [blocksSnapshot, title]);
 
+  // Ids can carry over to the blocks of the next note, so its anchors end here.
+  useLayoutEffect(() => () => {
+    for (const anchor of anchors.current) anchor.ids = [];
+    anchors.current.clear();
+  }, [noteId]);
+
+  /** Remembers the block at `index` until it is released. Its id alone would
+   * not do: joining a shared document gives the blocks other ids. */
+  function anchorBlock(index: number): BlockAnchor {
+    const anchor = { ids: blockIds.slice(0, index + 1) };
+    anchors.current.add(anchor);
+    return anchor;
+  }
+  function releaseAnchor(anchor: BlockAnchor) {
+    anchors.current.delete(anchor);
+  }
+
   /** Whether a peer has the block at `index` on this screen open. */
   function isPeerEditing(index: number): boolean {
     return currentKey.current === sessionKey && !!current.current?.isPeerEditing(blockIds, index);
@@ -352,5 +374,5 @@ export function useCollab(params: UseCollabParams) {
     try { setRevisedItem(USER_KEY, JSON.stringify(value)); } catch { /* Session-only identity. */ }
     current.current?.setUser(value);
   }
-  return { status, peers, blockIds, isPeerEditing, hasLivePeers, user, updateUser };
+  return { status, peers, blockIds, anchorBlock, releaseAnchor, isPeerEditing, hasLivePeers, user, updateUser };
 }

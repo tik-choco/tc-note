@@ -63,6 +63,28 @@ export function pickBlocks(blocks: string[], indices: number[]): string[] {
   return recordOrigins(indices.map((index) => blocks[index]), blocks, indices);
 }
 
+/** A block remembered across a wait (a drag, a file being converted), during
+ * which a peer or the user may add, remove or move blocks. */
+export interface BlockAnchor {
+  /** The ids down to and including the block, or none once its note was closed. */
+  ids: string[];
+}
+
+/** Where the anchored block is now, or -1 when it is gone. */
+export function anchorIndex(anchor: BlockAnchor, blockIds: string[]): number {
+  const id = anchor.ids.at(-1);
+  return id === undefined ? -1 : blockIds.indexOf(id);
+}
+
+/** The index to insert after so as to land `position` the anchored block. When
+ * it is gone, that is the nearest block above it that is left. */
+export function insertionIndex(anchor: BlockAnchor, position: "before" | "after", blockIds: string[]): number {
+  const index = anchorIndex(anchor, blockIds);
+  if (index >= 0) return position === "after" ? index : index - 1;
+  const above = anchor.ids.findLast((id) => blockIds.includes(id));
+  return above === undefined ? -1 : blockIds.indexOf(above);
+}
+
 export type OrderOp =
   | { type: "delete"; index: number; count: number }
   | { type: "insert"; index: number; ids: string[] };

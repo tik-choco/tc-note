@@ -222,7 +222,8 @@ export function createBlockActions(state: {
   function insertBlocksAfter(index: number, scaffolds: string[], focus: boolean) {
     if (scaffolds.length === 0) return;
     // Inserting from an empty line fills that line instead of leaving it behind.
-    const replace = blocksSnapshot[index]?.trim() === "";
+    // One a peer has open is theirs to type in.
+    const replace = blocksSnapshot[index]?.trim() === "" && !state.isPeerEditing?.(index);
     const at = replace ? index : index + 1;
     const next = spliceBlocks(blocksSnapshot, at, replace ? 1 : 0, ...scaffolds);
     setBlocksSnapshot(next);

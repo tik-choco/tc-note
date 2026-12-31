@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   node: undefined as unknown,
   editor: undefined as unknown,
   body: "",
+  rows: false,
+  toMarkdown: undefined as unknown as (file: File) => Promise<{ markdown: string }>,
   notes: [{ id: "note", title: "Title", folderId: "folder", cid: "c1", updatedAt: 1 }],
 }));
 vi.mock("../../lib/folderSync", () => ({
@@ -26,7 +28,25 @@ vi.mock("../../hooks/useBlockDates", () => ({ useBlockDates: () => null }));
 vi.mock("../../hooks/useAppSettings", () => ({
   useAppSettings: () => ({ language: "en" }), useT: () => (key: string) => key,
 }));
-vi.mock("../BlockEditor", () => ({ BlockEditor: (props: unknown) => { mocks.editor = props; return null; } }));
+vi.mock("../BlockEditor", async (importOriginal) => {
+  const { h } = await import("preact");
+  const { BlockEditor } = await importOriginal<typeof import("../BlockEditor")>();
+  return { BlockEditor: (props: Parameters<typeof BlockEditor>[0]) => {
+    mocks.editor = props;
+    return mocks.rows ? h(BlockEditor, props) : null;
+  } };
+});
+vi.mock("../Block", () => ({ Block: (props: { index: number; onPasteImage: unknown }) => {
+  pasteInto[props.index] = props.onPasteImage as (file: File) => void;
+  return null;
+} }));
+vi.mock("../InsertMenu", () => ({ InsertMenu: () => null }));
+vi.mock("../PageTitle", () => ({ PageTitle: () => null }));
+vi.mock("../Icon", () => ({ Icon: () => null }));
+vi.mock("../../lib/storageDriveInbox", () => ({ syncDroppedFileToTcStorage: async () => {} }));
+vi.mock("../../lib/files", () => ({
+  fileToMarkdown: (file: File) => mocks.toMarkdown(file), renameGenericClipboardImage: (file: File) => file,
+}));
 vi.mock("../NoteWorkspace", () => ({ NoteWorkspace: (props: { children: unknown }) => props.children }));
 vi.mock("../IconPicker", () => ({ IconPicker: () => null }));
 vi.mock("../NoteLoadFailure", () => ({ NoteLoadFailure: () => null }));
@@ -36,8 +56,9 @@ import { createBlockActions } from "../../lib/blockActions";
 import { reconcileBlockIds } from "../../lib/blockDiff";
 import { joinBlocks } from "../../lib/blocks";
 import type { BlockEditor } from "../BlockEditor";
-import { NotePane } from "../NotePane";
+import { NotePane, type NotePaneHandle } from "../NotePane";
 
+const pasteInto: ((file: File) => void)[] = [];
 type Handler = Parameters<MistNodeLike["onEvent"]>[0];
 const editor = () => mocks.editor as Parameters<typeof BlockEditor>[0];
 const selected = () => [...editor().selectedBlocks].sort((a, b) => a - b).map((i) => editor().blocks[i]);
@@ -53,7 +74,15 @@ class FakeElement extends EventTarget {
   namespaceURI = "http://www.w3.org/1999/xhtml";
   get firstChild() { return this.childNodes[0] ?? null; }
   get nextSibling(): FakeElement | null { return this.parentNode?.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null; }
-  setAttribute() {}
+  // Preact listens for the names it finds here.
+  ondragstart = null; ondragover = null; ondrop = null; ondragend = null;
+  className = "";
+  setAttribute(name: string, value: string) { if (name === "class") this.className = value; }
+  getBoundingClientRect() { return { top: 0, height: 10 }; }
+  all(className: string): FakeElement[] {
+    return this.childNodes.flatMap((child) => [
+      ...(child.className.split(" ").includes(className) ? [child] : []), ...child.all(className)]);
+  }
   removeAttribute() {}
   querySelector() { return null; }
   contains() { return true; }
@@ -74,6 +103,8 @@ let held: (() => void)[] | null = null;
 let root: FakeElement;
 let peer: CollabSession;
 let undo: (() => void) | undefined;
+let toasts: string[];
+let handle: NotePaneHandle | null;
 let copied: string[];
 let finishCopy: (() => void) | null;
 
@@ -103,8 +134,8 @@ async function open(blocks: string[]) {
   const props = {
     id: "main", focused: true, docked: false, initialRef: "note", notes: mocks.notes, files: [], showDates: false,
     folders: [{ id: "folder", name: "Folder", roomId: "room" }],
-    showToast: (_text: string, action?: () => void) => { undo = action; },
-    setNotes: () => {}, icon: () => undefined, onState: () => {}, onHandle: () => {}, onOpenWikiLink: () => {},
+    showToast: (text: string, action?: () => void) => { toasts.push(text); undo = action; },
+    setNotes: () => {}, icon: () => undefined, onState: () => {}, onHandle: (_id: string, next: NotePaneHandle | null) => { handle = next; }, onOpenWikiLink: () => {},
     onOpenShortcuts: () => {}, onOpenSettings: () => {}, onImportMarkdown: () => {},
     renderHead: () => null, renderFile: () => null,
   } as unknown as Parameters<typeof NotePane>[0];
@@ -157,6 +188,8 @@ async function expectBoth(blocks: string[]) {
 describe("block selection while a peer has the note open", () => {
   beforeEach(() => {
     mocks.connected = true;
+    mocks.rows = false;
+    toasts = [];
     copied = [];
     finishCopy = null;
     undo = undefined;
@@ -165,8 +198,11 @@ describe("block selection while a peer has the note open", () => {
     vi.stubGlobal("window", Object.assign(new EventTarget(), {
       setTimeout, clearTimeout, getSelection: () => null,
     }));
-    vi.stubGlobal("document", Object.assign(new EventTarget(), { createElementNS: () => new FakeElement() }));
+    vi.stubGlobal("document", Object.assign(new EventTarget(), {
+      createElementNS: () => new FakeElement(), createTextNode: () => new FakeElement(),
+    }));
     vi.stubGlobal("Element", FakeElement);
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => setTimeout(run, 0));
     vi.stubGlobal("navigator", { clipboard: {
       writeText: (text: string) => new Promise<void>((resolve) => { copied.push(text); finishCopy = resolve; }),
     } });
@@ -433,6 +469,160 @@ describe("block selection while a peer has the note open", () => {
       editor().onDeactivate();
       await settle();
       expect(editor().blocks).toEqual(["mine"]);
+    });
+  });
+
+  describe("dragging a block while the peer changes the note", () => {
+    let data: Record<string, string>;
+    const dataTransfer = () => ({ types: Object.keys(data), files: [], setData: (type: string, value: string) => { data[type] = value; }, getData: (type: string) => data[type] ?? "" });
+    beforeEach(() => { mocks.rows = true; data = {}; });
+
+    const fire = (target: FakeElement, type: string, clientY = 0) =>
+      target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { dataTransfer: dataTransfer(), clientY }));
+    const drag = (index: number) => fire(root.all("block-drag-handle")[index], "dragstart");
+    /** Drops over the upper or lower half of a row. */
+    const dropOn = (index: number, half: "before" | "after") => fire(root.all("block-row")[index], "drop", half === "before" ? 1 : 9);
+
+    it("moves the block that was picked up after a line is added above it", async () => {
+      await open(["first", "mine", "last"]);
+      const id = peer.order.get(1);
+      drag(1);
+      addAt(0, "new");
+      await settle();
+      dropOn(3, "after");
+      await expectBoth(["new", "first", "last", "mine"]);
+      expect(peer.order.get(3)).toBe(id);
+    });
+
+    it("moves the block that was picked up after a line is removed above it", async () => {
+      await open(["first", "mine", "middle", "last"]);
+      drag(1);
+      removeAt(0);
+      await settle();
+      dropOn(2, "after");
+      await expectBoth(["middle", "last", "mine"]);
+    });
+
+    it("tells identical blocks apart", async () => {
+      await open(["same", "same", "same", "last"]);
+      const id = peer.order.get(1);
+      drag(1);
+      addAt(0, "same");
+      await settle();
+      dropOn(4, "after");
+      await expectBoth(["same", "same", "same", "last", "same"]);
+      expect(peer.order.get(4)).toBe(id);
+    });
+
+    it("moves nothing when the peer removed the block", async () => {
+      await open(["first", "mine", "last"]);
+      drag(1);
+      removeAt(1);
+      await settle();
+      dropOn(0, "before");
+      await expectBoth(["first", "last"]);
+    });
+
+    it("moves the block that was picked up before the peer came online", async () => {
+      mocks.connected = false;
+      await open(["first", "mine", "last"]);
+      addAt(0, "new");
+      drag(1);
+      mocks.connected = true;
+      editor().onClearSelection();
+      await settle();
+      expect(editor().blocks).toEqual(["new", "first", "mine", "last"]);
+      dropOn(3, "after");
+      await expectBoth(["new", "first", "last", "mine"]);
+    });
+
+    it("ignores a number dropped from elsewhere", async () => {
+      await open(["first", "mine", "last"]);
+      data["text/plain"] = "0";
+      dropOn(2, "after");
+      await expectBoth(["first", "mine", "last"]);
+      drag(1);
+      fire(root.all("block-drag-handle")[1], "dragend");
+      dropOn(2, "after");
+      await expectBoth(["first", "mine", "last"]);
+    });
+  });
+
+  describe("adding a file while the peer changes the note", () => {
+    let finish: () => void;
+    beforeEach(() => {
+      mocks.rows = true;
+      const converted = new Promise<{ markdown: string }>((resolve) => { finish = () => resolve({ markdown: "image" }); });
+      mocks.toMarkdown = () => converted;
+    });
+    const file = {} as File;
+    const paste = (index: number) => pasteInto[index](file);
+    const dropFile = (target: FakeElement, clientY: number) => target.dispatchEvent(
+      Object.assign(new Event("drop", { cancelable: true }), { dataTransfer: { types: ["Files"], files: [file] }, clientY }));
+
+    it.each(["adds", "removes"])("pastes below the same block when the peer %s a line above", async (change) => {
+      await open(["first", "mine", "last"]);
+      paste(1);
+      if (change === "adds") addAt(0, "new");
+      else removeAt(0);
+      await settle();
+      finish();
+      await expectBoth(change === "adds" ? ["new", "first", "mine", "image", "last"] : ["mine", "image", "last"]);
+    });
+
+    it.each([[1, "before"], [9, "after"]] as const)("drops beside the same block (y %i, %s)", async (y, half) => {
+      await open(["first", "mine", "last"]);
+      dropFile(root.all("block-row")[1], y);
+      addAt(0, "new");
+      addAt(2, "between");
+      await settle();
+      finish();
+      await expectBoth(half === "before"
+        ? ["new", "first", "between", "image", "mine", "last"]
+        : ["new", "first", "between", "mine", "image", "last"]);
+    });
+
+    it("keeps what both typed in the meantime", async () => {
+      await open(["first", "mine", "last"]);
+      dropFile(root.all("block-editor")[0], 0);
+      peer.transact(() => { peer.blockContents.set(peer.order.get(0), "first, edited"); });
+      await settle();
+      editor().onChange(1, "mine, edited");
+      await settle();
+      finish();
+      await expectBoth(["first, edited", "mine, edited", "last", "image"]);
+    });
+
+    it("lands where the block was when the peer removed it", async () => {
+      await open(["first", "mine", "last"]);
+      paste(1);
+      removeAt(1);
+      await settle();
+      finish();
+      await expectBoth(["first", "image", "last"]);
+    });
+
+    it("leaves an empty block to the peer who opened it", async () => {
+      await open(["first", "", "last"]);
+      const id = peer.order.get(1);
+      paste(1);
+      peer.setLocalActiveBlock(1, id);
+      await settle();
+      finish();
+      await expectBoth(["first", "", "image", "last"]);
+      expect(peer.order.get(1)).toBe(id);
+    });
+
+    it("does not put it, or the old note, into a note opened meanwhile", async () => {
+      await open(["first", "mine", "last"]);
+      paste(1);
+      handle!.newNote(null);
+      await settle();
+      finish();
+      await settle();
+      expect(editor().blocks).toEqual([""]);
+      expect(theirs()).toEqual(["first", "mine", "last"]);
+      expect(toasts).toEqual(["blockEditor.filesNotInserted"]);
     });
   });
 });

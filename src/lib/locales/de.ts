@@ -75,6 +75,7 @@ export const de: Record<BaseTranslationKey, Entry> = {
   "blockEditor.insertBelow": "Block unten hinzufügen",
   "blockEditor.addNewBlock": "Neuen Block hinzufügen",
   "blockEditor.dragToReorder": "Ziehen zum Neuanordnen",
+  "blockEditor.filesNotInserted": "Die Datei wurde nicht hinzugefügt, weil ihre Notiz während der Verarbeitung geschlossen wurde",
   "blockEditor.fileTooLarge": (params) => `"${params.name}" ist zu groß zum Hinzufügen (max. 4MB)`,
 
   "noteList.empty": "Keine Notizen",

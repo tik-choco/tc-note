@@ -74,6 +74,7 @@ export const zh: Record<BaseTranslationKey, Entry> = {
   "blockEditor.insertBelow": "在下方添加块",
   "blockEditor.addNewBlock": "添加新块",
   "blockEditor.dragToReorder": "拖动以重新排序",
+  "blockEditor.filesNotInserted": "处理期间笔记已关闭，因此未能添加文件",
   "blockEditor.fileTooLarge": (params) => `"${params.name}" 太大，无法添加（最大 4MB）`,
 
   "noteList.empty": "暂无笔记",

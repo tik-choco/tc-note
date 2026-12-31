@@ -99,6 +99,10 @@ const baseDict = {
   "blockEditor.insertBelow": { ja: "この下にブロックを追加", en: "Add a block below" },
   "blockEditor.addNewBlock": { ja: "新しいブロックを追加", en: "Add a new block" },
   "blockEditor.dragToReorder": { ja: "ドラッグして並べ替え", en: "Drag to reorder" },
+  "blockEditor.filesNotInserted": {
+    ja: "処理中にノートが閉じられたため、ファイルを追加できませんでした",
+    en: "The file was not added because its note was closed while it was being processed",
+  },
   "blockEditor.fileTooLarge": {
     ja: (params) => `"${params.name}" は大きすぎるため追加できませんでした（4MBまで）`,
     en: (params) => `"${params.name}" is too large to add (4MB max)`,

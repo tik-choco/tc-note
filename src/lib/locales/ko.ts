@@ -74,6 +74,7 @@ export const ko: Record<BaseTranslationKey, Entry> = {
   "blockEditor.insertBelow": "아래에 블록 추가",
   "blockEditor.addNewBlock": "새 블록 추가",
   "blockEditor.dragToReorder": "드래그하여 순서 변경",
+  "blockEditor.filesNotInserted": "처리하는 동안 노트가 닫혀 파일을 추가하지 못했습니다",
   "blockEditor.fileTooLarge": (params) => `"${params.name}" 파일이 너무 커서 추가할 수 없습니다 (최대 4MB)`,
 
   "noteList.empty": "노트 없음",
